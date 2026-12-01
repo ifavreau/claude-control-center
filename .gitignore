@@ -1,0 +1,8 @@
+# Datos personales de cada instalación (no se publican)
+state.json
+config.json
+colors.json
+logs/
+local.claude-semaforo.plist
+*.bak*
+.DS_Store

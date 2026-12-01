@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<!-- Claude Control Center — © 2026 Ivan Favreau · BuroFavro — Licencia MIT -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Control Center">
+<meta name="theme-color" content="#0b0d10">
+<title>Control Center</title>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="icon" type="image/png" href="/apple-touch-icon.png">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%; overflow: hidden; background: #0b0d10; color: #e8eaed;
+    font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-text-size-adjust: 100%;
+  }
+  #app {
+    display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; height: 100%;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  /* ---------- barra superior ---------- */
+  #bar {
+    -webkit-flex: 0 0 auto; flex: 0 0 auto; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+    height: 60px; padding: 0 16px; background: #15181d; border-bottom: 2px solid #232831;
+  }
+  #brand { font-weight: 900; letter-spacing: .12em; font-size: 16px; color: #9aa3ad; white-space: nowrap; }
+  #brand b { color: #e8eaed; }
+  #counts { -webkit-flex: 1; flex: 1; text-align: center; font-size: 18px; font-weight: 800; white-space: nowrap; }
+  .pill { display: inline-block; padding: 5px 14px; border-radius: 999px; margin: 0 4px; background: #2a2f37; }
+  .pill.urg { background: #dc2626; color: #fff; }
+  .pill.ok { background: #14532d; color: #bbf7d0; }
+  #sound {
+    border: 0; border-radius: 10px; background: #2a2f37; color: #e8eaed; font-size: 20px;
+    width: 46px; height: 40px; margin-left: 10px;
+  }
+  #conn { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #22c55e; margin-left: 14px; }
+  #conn.off { background: #6b7280; }
+  #clock { font-size: 26px; font-weight: 800; margin-left: 10px; min-width: 76px; text-align: right; }
+
+  /* ---------- aviso para activar sonido ---------- */
+  #unlock {
+    display: none; border: 0; width: 100%; padding: 10px; background: #1e3a8a; color: #fff;
+    font-size: 18px; font-weight: 800; letter-spacing: .02em;
+  }
+
+  /* ---------- tablero de comandas ---------- */
+  /* Una sola fila de comandas altas que se desliza hacia los lados (como un KDS). */
+  #board-wrap { -webkit-flex: 1 1 auto; flex: 1 1 auto; position: relative; min-height: 0; overflow: hidden; }
+  #board {
+    position: absolute; left: 0; right: 0; top: 0; bottom: 0;
+    overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch;
+    padding: 14px 8px 18px; display: -webkit-flex; display: flex; -webkit-flex-wrap: nowrap; flex-wrap: nowrap;
+    -webkit-align-items: stretch; align-items: stretch;
+    -webkit-scroll-snap-type: x proximity; scroll-snap-type: x proximity; scroll-padding: 0 14px;
+  }
+  #board::-webkit-scrollbar { display: none; }
+  #board { scrollbar-width: none; }
+  .b-end { -webkit-flex: 0 0 8px; flex: 0 0 8px; }
+  .ticket {
+    -webkit-flex: 0 0 auto; flex: 0 0 auto; width: 290px; width: calc(30vw - 16px); margin: 0 6px;
+    scroll-snap-align: start;
+    background: #f6f1e4; color: #15130f; border-radius: 6px; border: 4px solid #f6f1e4;
+    display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column;
+    box-shadow: 0 5px 0 rgba(0,0,0,.45); overflow: hidden; position: relative;
+  }
+  .ticket.urgent { -webkit-animation: pulse 1.1s ease-in-out infinite; animation: pulse 1.1s ease-in-out infinite; }
+  @-webkit-keyframes pulse { 0%,100% { border-color: #dc2626; box-shadow: 0 0 0 0 rgba(220,38,38,.0), 0 5px 0 rgba(0,0,0,.45); } 50% { border-color: #fca5a5; box-shadow: 0 0 26px 6px rgba(239,68,68,.65), 0 5px 0 rgba(0,0,0,.45); } }
+  @keyframes pulse { 0%,100% { border-color: #dc2626; box-shadow: 0 0 0 0 rgba(220,38,38,.0), 0 5px 0 rgba(0,0,0,.45); } 50% { border-color: #fca5a5; box-shadow: 0 0 26px 6px rgba(239,68,68,.65), 0 5px 0 rgba(0,0,0,.45); } }
+
+  .t-head { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; padding: 10px 12px; min-height: 50px; }
+  .t-proj {
+    -webkit-flex: 1; flex: 1; min-width: 0; font-size: 21px; font-weight: 900; text-transform: uppercase; letter-spacing: .02em;
+    line-height: 1.15; overflow: hidden; word-wrap: break-word;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; /* hasta 2 líneas para títulos largos */
+  }
+  .t-proj.long { font-size: 18px; }
+  .t-no { font-size: 17px; font-weight: 900; margin-left: 8px; opacity: .9; }
+  .t-sub { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; padding: 6px 12px 0; }
+  .t-sub .t-title { -webkit-flex: 1; flex: 1; padding: 0; min-width: 0; }
+  .t-open { font-size: 11px; font-weight: 900; margin-left: 8px; padding: 3px 7px; border-radius: 5px; background: #1f2937; color: #fff; white-space: nowrap; letter-spacing: .04em; }
+  .ticket { cursor: pointer; }
+  .ticket.pressed { -webkit-transform: scale(.97); transform: scale(.97); opacity: .8; }
+  .t-title { padding: 6px 12px 0; font-size: 13px; color: #6f6758; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .t-kind { margin: 8px 12px 0; font-size: 16px; font-weight: 900; letter-spacing: .05em; }
+  .k-urgent { color: #b91c1c; }
+  .k-done { color: #8a5a00; }
+  /* El texto completo se desliza dentro de la tarjeta. Arranca abajo (donde suele
+     estar la pregunta) y se desliza hacia arriba para leer desde el principio. */
+  .t-body { position: relative; -webkit-flex: 1 1 0; flex: 1 1 0; min-height: 0; margin-top: 6px; }
+  .t-text {
+    position: absolute; left: 0; right: 0; top: 0; bottom: 0; padding: 4px 12px 14px;
+    overflow: hidden; /* el deslizamiento lo hace el JavaScript (ver "deslizar el texto con el dedo") */
+    font-size: 19px; line-height: 1.42; white-space: pre-wrap; word-wrap: break-word;
+  }
+  .t-more {
+    display: none; position: absolute; left: 0; right: 0; z-index: 2; pointer-events: none;
+    font-size: 11px; font-weight: 900; letter-spacing: .06em; text-align: center; color: #8a8170;
+  }
+  .t-more.up { top: 0; height: 30px; padding-top: 3px; background: -webkit-linear-gradient(top, #f6f1e4 45%, rgba(246,241,228,0)); background: linear-gradient(#f6f1e4 45%, rgba(246,241,228,0)); }
+  .t-more.down { bottom: 0; height: 32px; padding-top: 16px; background: -webkit-linear-gradient(top, rgba(246,241,228,0), #f6f1e4 55%); background: linear-gradient(rgba(246,241,228,0), #f6f1e4 55%); }
+  .t-body.can-up .t-more.up, .t-body.can-down .t-more.down { display: block; }
+  /* ---------- responder desde el iPad (botones de seguimiento y preguntas con opciones) ---------- */
+  .t-choices {
+    -webkit-flex: 0 1 auto; flex: 0 1 auto; max-height: 46vh; overflow: hidden; position: relative;
+    border-top: 2px dashed #cbc2ab; margin-top: 8px; padding: 8px 10px 4px; background: #ece4cf;
+  }
+  .c-ask { font-size: 15px; font-weight: 900; color: #15130f; margin: 2px 2px 8px; line-height: 1.3; }
+  .c-q { font-size: 14px; font-weight: 800; color: #5a5242; margin: 8px 2px 6px; line-height: 1.3; }
+  .c-q small { font-weight: 700; color: #8a8170; }
+  .c-btn {
+    display: block; width: 100%; border: 0; border-radius: 10px; margin: 0 0 8px; padding: 13px 12px;
+    background: #1f2937; color: #fff; font-size: 18px; font-weight: 800; line-height: 1.2; text-align: left;
+    font-family: inherit; -webkit-appearance: none; white-space: normal; word-wrap: break-word;
+  }
+  .c-btn.on { background: #2563eb; }
+  .c-btn.on:before { content: '✓ '; }
+  .c-btn.confirm { background: #16a34a; }
+  .c-btn.confirm small { display: block; font-size: 12px; font-weight: 900; letter-spacing: .05em; margin-top: 3px; opacity: .9; }
+  .c-send { background: #16a34a; text-align: center; letter-spacing: .05em; }
+  .c-send.off { background: #9ca3af; }
+  .c-hint { font-size: 12px; color: #8a8170; text-align: center; margin: 0 0 6px; }
+  .t-choices + .t-foot { margin-top: 0; }
+  .t-foot { display: -webkit-flex; display: flex; border-top: 2px dashed #cbc2ab; margin-top: 8px; }
+  .t-timer { -webkit-flex: 1; flex: 1; font-size: 30px; font-weight: 900; padding: 8px 12px; }
+  .t-timer.warn { background: #facc15; color: #15130f; }
+  .t-timer.late { background: #dc2626; color: #fff; }
+  .t-bump { border: 0; background: #1f2937; color: #fff; font-size: 17px; font-weight: 900; padding: 0 18px; letter-spacing: .04em; }
+  .t-bump.confirm { background: #16a34a; }
+
+  /* ---------- todo al día ---------- */
+  #empty { display: none; -webkit-flex: 0 0 100%; flex: 0 0 100%; -webkit-align-self: flex-start; align-self: flex-start; text-align: center; margin-top: 12vh; color: #4ade80; }
+  #empty .big { font-size: 120px; line-height: 1; }
+  #empty .h { font-size: 40px; font-weight: 900; margin-top: 16px; }
+  #empty .s { font-size: 18px; color: #7c8794; margin-top: 10px; }
+
+  /* ---------- sesiones trabajando ---------- */
+  #working {
+    -webkit-flex: 0 0 auto; flex: 0 0 auto; padding: 10px 16px; min-height: 46px; background: #15181d;
+    border-top: 2px solid #232831; white-space: nowrap; overflow: hidden; font-size: 14px; color: #7c8794;
+  }
+  .chip { display: inline-block; max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; padding: 4px 12px 4px 8px; border-radius: 999px; background: #232831; color: #e8eaed; margin-left: 8px; font-weight: 700; }
+  .chip i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+
+  /* ---------- sin conexión y destello ---------- */
+  #offline {
+    display: none; position: fixed; left: 0; right: 0; top: 0; bottom: 0; background: rgba(20,22,26,.88);
+    text-align: center; padding-top: 28vh; z-index: 10;
+  }
+  #offline .h { font-size: 38px; font-weight: 900; color: #d1d5db; }
+  #offline .s { font-size: 18px; color: #9ca3af; margin-top: 12px; }
+  #toast {
+    position: fixed; left: 50%; bottom: 70px; width: 520px; margin-left: -260px; max-width: 92%; z-index: 15;
+    padding: 16px 20px; border-radius: 14px; background: #f6f1e4; color: #15130f; text-align: center;
+    font-size: 19px; font-weight: 800; box-shadow: 0 10px 30px rgba(0,0,0,.6);
+    opacity: 0; pointer-events: none; -webkit-transition: opacity .25s; transition: opacity .25s;
+  }
+  #toast.show { opacity: 1; }
+  @media (max-width: 620px) { #toast { width: auto; left: 4%; right: 4%; margin-left: 0; } }
+  #flash { position: fixed; left: 0; right: 0; top: 0; bottom: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 20; -webkit-transition: opacity .6s; transition: opacity .6s; }
+
+  /* ---------- PIN ---------- */
+  #pin {
+    display: none; position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 30; background: #0b0d10;
+    text-align: center; padding-top: 6vh;
+  }
+  #pin .p-h { font-size: 34px; font-weight: 900; color: #e8eaed; }
+  #pin .p-s { font-size: 16px; color: #7c8794; margin-top: 8px; }
+  #pin-dots { font-size: 34px; letter-spacing: .3em; color: #e8eaed; height: 52px; margin-top: 18px; }
+  #pin-msg { font-size: 18px; font-weight: 800; color: #f87171; height: 26px; }
+  #pin-keys { width: 330px; margin: 10px auto 0; }
+  #pin-keys button {
+    width: 96px; height: 76px; margin: 7px; border: 0; border-radius: 16px; background: #232831; color: #fff;
+    font-size: 32px; font-weight: 800; font-family: inherit; -webkit-appearance: none;
+  }
+  #pin-keys button.ok { background: #16a34a; font-size: 22px; }
+  #pin-keys button.del { font-size: 24px; }
+  #pin-keys button:active { background: #3b4250; }
+
+  /* ---------- instalar en la pantalla de inicio ---------- */
+  #install {
+    display: none; border: 0; border-radius: 10px; background: #1e3a8a; color: #fff; font-size: 15px; font-weight: 800;
+    height: 40px; padding: 0 14px; margin-left: 10px; font-family: inherit; white-space: nowrap;
+  }
+  #guide { display: none; position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 40; background: rgba(5,7,10,.94); }
+  #guide .g-arrow { position: absolute; top: 4px; right: 70px; font-size: 64px; line-height: 1; color: #60a5fa;
+    -webkit-animation: bob 1s ease-in-out infinite; animation: bob 1s ease-in-out infinite; }
+  @-webkit-keyframes bob { 0%,100% { -webkit-transform: translateY(0); } 50% { -webkit-transform: translateY(-10px); } }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+  #guide .g-box { width: 560px; max-width: 92%; margin: 90px auto 0; background: #15181d; border-radius: 18px; padding: 26px 28px; }
+  #guide .g-top { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+  #guide .g-top img { width: 64px; height: 64px; border-radius: 15px; margin-right: 16px; }
+  #guide .g-h { font-size: 26px; font-weight: 900; color: #e8eaed; }
+  #guide .g-s { font-size: 15px; color: #9aa3ad; margin-top: 3px; }
+  #guide ol { margin: 22px 0 0 0; padding: 0; list-style: none; }
+  #guide li { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; font-size: 20px; color: #e8eaed; margin-bottom: 16px; line-height: 1.3; }
+  #guide li b { color: #fff; }
+  #guide .g-n { -webkit-flex: 0 0 38px; flex: 0 0 38px; height: 38px; border-radius: 50%; background: #2563eb; color: #fff; font-weight: 900; text-align: center; line-height: 38px; margin-right: 14px; }
+  #guide .g-share { display: inline-block; vertical-align: -6px; margin: 0 4px; }
+  #guide .g-note { font-size: 14px; color: #9aa3ad; margin-top: 6px; }
+  #guide .g-close { display: block; width: 100%; margin-top: 20px; border: 0; border-radius: 12px; height: 54px; background: #2a2f37; color: #fff; font-size: 19px; font-weight: 800; font-family: inherit; }
+
+  .credit { font-size: 12px; color: #4b5563; text-align: center; margin-top: 18px; letter-spacing: .02em; }
+  /* ---------- avisos de comandas fuera de la pantalla ---------- */
+  .edge {
+    display: none; position: absolute; top: 50%; margin-top: -42px; height: 84px; min-width: 70px; padding: 0 14px;
+    z-index: 5; border: 0; background: rgba(31,41,55,.94); color: #fff; font-size: 22px; font-weight: 900;
+    box-shadow: 0 6px 18px rgba(0,0,0,.6); font-family: inherit;
+  }
+  #edge-r { right: 0; border-radius: 16px 0 0 16px; }
+  #edge-l { left: 0; border-radius: 0 16px 16px 0; }
+  .edge small { display: block; font-size: 11px; letter-spacing: .06em; opacity: .85; }
+  .edge.urg { background: #dc2626; -webkit-animation: edgePulse 1s ease-in-out infinite; animation: edgePulse 1s ease-in-out infinite; }
+  @-webkit-keyframes edgePulse { 0%,100% { background: #dc2626; } 50% { background: #f87171; } }
+  @keyframes edgePulse { 0%,100% { background: #dc2626; } 50% { background: #f87171; } }
+
+  @media (max-width: 900px) { .ticket { width: 300px; width: calc(40vw - 16px); } }
+  @media (max-width: 620px) { .ticket { width: 75vw; width: calc(78vw - 16px); } #brand { display: none; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="bar">
+    <div id="brand"><b>CONTROL CENTER</b> · CLAUDE</div>
+    <div id="counts"></div>
+    <button id="install" type="button">⤓ Instalar</button>
+    <button id="sound" type="button">🔇</button>
+    <span id="conn"></span>
+    <div id="clock">--:--</div>
+  </div>
+  <button id="unlock" type="button">🔔 Toca aquí para activar el sonido</button>
+  <div id="board-wrap">
+    <div id="board"></div>
+    <button id="edge-l" class="edge" type="button"></button>
+    <button id="edge-r" class="edge" type="button"></button>
+  </div>
+  <div id="working"></div>
+</div>
+<div id="offline">
+  <div class="h">Sin conexión con el Mac</div>
+  <div class="s" id="offline-s">Revisa que el Mac esté encendido y en el mismo Wi-Fi.</div>
+</div>
+<div id="pin">
+  <div class="p-h">🔒 Escribe el PIN</div>
+  <div class="p-s">Está en config.json, en la carpeta claude-semaforo del Mac</div>
+  <div id="pin-dots"></div>
+  <div id="pin-msg"></div>
+  <div id="pin-keys">
+    <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+    <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+    <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+    <button type="button" class="del" data-k="del">⌫</button><button type="button" data-k="0">0</button><button type="button" class="ok" data-k="ok">ENTRAR</button>
+  </div>
+  <div class="credit">Control Center · © 2026 Ivan Favreau · BuroFavro</div>
+</div>
+<div id="guide">
+  <div class="g-arrow">⬆</div>
+  <div class="g-box">
+    <div class="g-top"><img src="/apple-touch-icon.png" alt=""><div><div class="g-h">Instalar Control Center</div>
+      <div class="g-s">Queda como una app en tu pantalla de inicio, a pantalla completa</div></div></div>
+    <ol id="g-steps">
+      <li><span class="g-n">1</span><span>Toca <b>Compartir</b><svg class="g-share" width="26" height="30" viewBox="0 0 26 30"><path d="M13 2v17M7 8l6-6 6 6" fill="none" stroke="#60a5fa" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 12H4v16h18V12h-4" fill="none" stroke="#60a5fa" stroke-width="2.6" stroke-linejoin="round"/></svg>arriba, junto a la dirección</span></li>
+      <li><span class="g-n">2</span><span>Elige <b>Añadir a pantalla de inicio</b></span></li>
+      <li><span class="g-n">3</span><span>Toca <b>Añadir</b> y abre <b>Control Center</b> desde el ícono</span></li>
+    </ol>
+    <div class="g-note">La app instalada te pedirá el PIN una vez.</div>
+    <button type="button" class="g-close" id="g-close">Entendido</button>
+    <div class="credit">© 2026 Ivan Favreau · BuroFavro</div>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="flash"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var POLL_MS = 3000;
+  var OFFLINE_AFTER_MS = 12000;
+  var WARN_MS = 5 * 60 * 1000;      // amarillo a los 5 min
+  var LATE_MS = 15 * 60 * 1000;     // rojo a los 15 min
+  var URGENT_REPEAT_MS = 2 * 60 * 1000;
+  var LATE_REPEAT_MS = 5 * 60 * 1000;
+  var URGENT = { question: true, plan: true, permission: true };
+  var KIND = {
+    question: '❓ PREGUNTA',
+    plan: '📋 PLAN POR APROBAR',
+    permission: '🔐 PIDE PERMISO',
+    done: '✓ TERMINÓ · TE ESPERA'
+  };
+
+  var offset = 0;
+  var lastOk = Date.now();
+  var tickets = [];
+  var working = [];
+  var signature = '';
+  var seen = {};
+  var firstLoad = true;
+  var lastAlert = 0;
+  var confirmId = null;
+  var confirmTimer = null;
+  var picks = {};          // respuestas marcadas por tarjeta: { id: { pregunta: [opciones] } }
+  var confirmPick = null;  // botón tocado una vez, esperando el segundo toque: "id|clave"
+  var pickTimer = null;
+  var sending = {};        // id → true mientras se envía la respuesta
+  var muted = false;
+  var unlocked = false;
+  var sounds = null;
+
+  function $(id) { return document.getElementById(id); }
+  var board = $('board');
+
+  try { muted = window.localStorage.getItem('semaforo-muted') === '1'; } catch (e) {}
+
+  // ------------------------------------------------------------ PIN
+  // Se pide una vez y el iPad lo recuerda. Va en cada petición (cabecera X-Pin).
+  var pin = '';
+  var pinNeeded = false;
+  var pinEntry = '';
+  try { pin = window.localStorage.getItem('semaforo-pin') || ''; } catch (e) {}
+
+  function openApi(x, method, url) {
+    x.open(method, url, true);
+    if (pin) x.setRequestHeader('X-Pin', pin);
+  }
+
+  function paintPin(msg) {
+    var dots = '', i;
+    for (i = 0; i < pinEntry.length; i++) dots += '●';
+    $('pin-dots').innerHTML = dots || '&nbsp;';
+    if (msg != null) $('pin-msg').innerHTML = esc(msg);
+  }
+
+  function pinMessage(r) {
+    if (r && r.locked) return 'Demasiados intentos. Espera ' + Math.ceil(r.locked / 60) + ' min y vuelve a probar';
+    if (r && r.wrong) return 'PIN incorrecto' + (r.left ? ' · te quedan ' + r.left + ' intento' + (r.left > 1 ? 's' : '') : '');
+    return '';
+  }
+
+  // El servidor respondió 401: mostrar el teclado (y olvidar un PIN viejo que ya no sirve).
+  function needPin(x) {
+    var r = null;
+    try { r = JSON.parse(x.responseText); } catch (e) {}
+    pin = '';
+    try { window.localStorage.removeItem('semaforo-pin'); } catch (e) {}
+    pinNeeded = true;
+    pinEntry = '';
+    lastOk = Date.now();
+    tickets = [];
+    working = [];
+    $('pin').style.display = 'block';
+    paintPin(pinMessage(r));
+    rerender();
+  }
+
+  function tryPin() {
+    if (pinEntry.length < 4) { paintPin('Faltan números'); return; }
+    if (!unlocked && !muted) unlockSound(); // de paso, este toque activa el sonido
+    var tryThis = pinEntry, x = new XMLHttpRequest();
+    x.open('GET', '/api/state?t=' + Date.now(), true);
+    x.setRequestHeader('X-Pin', tryThis);
+    x.timeout = 5000;
+    x.onload = function () {
+      if (x.status === 200) {
+        pin = tryThis;
+        try { window.localStorage.setItem('semaforo-pin', pin); } catch (e) {}
+        pinNeeded = false;
+        pinEntry = '';
+        $('pin').style.display = 'none';
+        try { var d = JSON.parse(x.responseText); offset = d.now - Date.now(); lastOk = Date.now(); onData(d); } catch (e) {}
+      } else if (x.status === 401) {
+        needPin(x);
+      } else paintPin('No se pudo comprobar, prueba otra vez');
+    };
+    x.onerror = x.ontimeout = function () { paintPin('Sin conexión con el Mac'); };
+    x.send();
+  }
+
+  $('pin-keys').addEventListener('click', function (e) {
+    var k = e.target && e.target.getAttribute && e.target.getAttribute('data-k');
+    if (!k) return;
+    if (k === 'del') pinEntry = pinEntry.slice(0, -1);
+    else if (k === 'ok') { tryPin(); return; }
+    else if (pinEntry.length < 8) pinEntry += k;
+    paintPin('');
+  }, false);
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function fmt(ms) {
+    var s = Math.max(0, Math.floor(ms / 1000));
+    if (s < 3600) return pad(Math.floor(s / 60)) + ':' + pad(s % 60);
+    var h = Math.floor(s / 3600);
+    if (h < 24) return h + 'h ' + pad(Math.floor((s % 3600) / 60)) + 'm';
+    return Math.floor(h / 24) + 'd ' + (h % 24) + 'h';
+  }
+
+  function textOn(hex) {
+    var m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '');
+    if (!m) return '#fff';
+    var r = parseInt(m[1], 16) / 255, g = parseInt(m[2], 16) / 255, b = parseInt(m[3], 16) / 255;
+    var lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    return lum > 0.6 ? '#111' : '#fff';
+  }
+
+  function serverNow() { return Date.now() + offset; }
+
+  // ------------------------------------------------------------ sonido
+  // Se usa <audio> con un WAV generado aquí mismo: suena aunque el iPad
+  // tenga el interruptor de silencio activado (Web Audio no).
+
+  function makeWav(notes, seconds) {
+    var rate = 22050, n = Math.floor(rate * seconds), i, k;
+    var data = new Float32Array(n);
+    for (k = 0; k < notes.length; k++) {
+      var f = notes[k][0], s0 = Math.floor(notes[k][1] * rate), len = Math.floor(notes[k][2] * rate), vol = notes[k][3];
+      for (i = 0; i < len && s0 + i < n; i++) {
+        var t = i / rate;
+        var env = Math.min(1, t * 300) * Math.exp(-t * 3.2);
+        data[s0 + i] += vol * env * (Math.sin(2 * Math.PI * f * t) + 0.35 * Math.sin(4 * Math.PI * f * t) + 0.12 * Math.sin(6 * Math.PI * f * t));
+      }
+    }
+    var buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    function str(o, s) { for (var j = 0; j < s.length; j++) v.setUint8(o + j, s.charCodeAt(j)); }
+    str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    str(36, 'data'); v.setUint32(40, n * 2, true);
+    for (i = 0; i < n; i++) {
+      var x = Math.max(-1, Math.min(1, data[i]));
+      v.setInt16(44 + i * 2, x * 32767, true);
+    }
+    var bytes = new Uint8Array(buf), bin = '';
+    for (i = 0; i < bytes.length; i += 0x8000) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    return 'data:audio/wav;base64,' + window.btoa(bin);
+  }
+
+  function buildSounds() {
+    var urgent = new Audio(makeWav([
+      [1568, 0.00, 0.9, 0.45], [1568, 0.28, 0.9, 0.45], [1568, 0.56, 1.1, 0.45],
+      [1568, 1.30, 0.9, 0.45], [1568, 1.58, 0.9, 0.45], [1568, 1.86, 1.2, 0.45]
+    ], 3.1));
+    var soft = new Audio(makeWav([[988, 0.0, 1.0, 0.5], [784, 0.35, 1.4, 0.5]], 1.9));
+    urgent.preload = 'auto';
+    soft.preload = 'auto';
+    return { urgent: urgent, soft: soft };
+  }
+
+  function safePlay(a) {
+    try {
+      a.currentTime = 0;
+      var p = a.play();
+      if (p && p['catch']) p['catch'](function () {});
+    } catch (e) {}
+  }
+
+  function unlockSound() {
+    if (!sounds) sounds = buildSounds();
+    // iOS solo deja reproducir después de un toque: "despertamos" ambos sonidos.
+    safePlay(sounds.soft);
+    try {
+      var p = sounds.urgent.play();
+      if (p && p['catch']) p['catch'](function () {});
+      sounds.urgent.pause();
+      sounds.urgent.currentTime = 0;
+    } catch (e) {}
+    unlocked = true;
+    muted = false;
+    saveMuted();
+    paintSound();
+  }
+
+  function saveMuted() {
+    try { window.localStorage.setItem('semaforo-muted', muted ? '1' : '0'); } catch (e) {}
+  }
+
+  function paintSound() {
+    $('sound').innerHTML = unlocked && !muted ? '🔔' : '🔇';
+    $('unlock').style.display = unlocked || muted ? 'none' : 'block';
+  }
+
+  function ring(urgent) {
+    lastAlert = Date.now();
+    var f = $('flash');
+    f.style.opacity = '0.85';
+    setTimeout(function () { f.style.opacity = '0'; }, 160);
+    if (!unlocked || muted || !sounds) return;
+    safePlay(urgent ? sounds.urgent : sounds.soft);
+  }
+
+  $('unlock').addEventListener('click', unlockSound, false);
+  $('sound').addEventListener('click', function () {
+    if (!unlocked) { unlockSound(); return; }
+    muted = !muted;
+    saveMuted();
+    paintSound();
+  }, false);
+
+  // ------------------------------------------------------------ datos
+
+  function poll() {
+    if (pinNeeded) { lastOk = Date.now(); setTimeout(poll, POLL_MS); return; }
+    var x = new XMLHttpRequest();
+    openApi(x, 'GET', '/api/state?t=' + Date.now());
+    x.timeout = 5000;
+    x.onload = function () {
+      if (x.status === 401) { needPin(x); setTimeout(poll, POLL_MS); return; }
+      if (x.status === 200) {
+        try {
+          var d = JSON.parse(x.responseText);
+          offset = d.now - Date.now();
+          lastOk = Date.now();
+          onData(d);
+        } catch (e) {}
+      }
+      setTimeout(poll, POLL_MS);
+    };
+    x.onerror = x.ontimeout = function () { setTimeout(poll, POLL_MS); };
+    x.send();
+  }
+
+  function onData(d) {
+    tickets = d.tickets || [];
+    working = d.working || [];
+    var newUrgent = false, newSoft = false, i, t, key, nextSeen = {};
+    for (i = 0; i < tickets.length; i++) {
+      t = tickets[i];
+      key = t.id + ':' + t.ticket + ':' + t.kind;
+      nextSeen[key] = true;
+      if (!firstLoad && !seen[key]) {
+        if (URGENT[t.kind]) newUrgent = true; else newSoft = true;
+      }
+    }
+    seen = nextSeen;
+    firstLoad = false;
+    if (newUrgent) ring(true); else if (newSoft) ring(false);
+
+    if (sig() !== signature) rerender();
+    else tick();
+  }
+
+  function sig() { return JSON.stringify([tickets, working, confirmId, picks, confirmPick, sending]); }
+
+  function rerender() {
+    // No redibujar con el dedo encima: se perdería el gesto. Se hace al soltar.
+    if (touching || momentum) { pendingRender = true; tick(); return; }
+    signature = sig();
+    render();
+    tick();
+  }
+
+  // Botones para responder desde aquí. Cada botón lleva data-pick="id|clave".
+  //   - botones de seguimiento, o una sola pregunta de una opción → doble toque y se envía
+  //   - varias preguntas o de varias opciones → se marcan y luego ENVIAR
+  function choicesHtml(t) {
+    var c = t.choices, id = t.id, h = '', i, j, q, key, on, conf;
+    if (!c) return '';
+    if (sending[id]) return '<div class="t-choices" data-noopen="1"><div class="c-hint">Enviando…</div></div>';
+    var direct = c.type === 'buttons' || (c.questions.length === 1 && !c.questions[0].multi);
+    h += '<div class="t-choices" data-noopen="1" data-scroll="1" data-cid="' + esc(id) + '">';
+    if (c.type === 'buttons') {
+      if (c.ask) h += '<div class="c-ask">' + esc(c.ask) + '</div>';
+      for (i = 0; i < c.labels.length; i++) h += pickBtn(id, 'b' + i, c.labels[i], false);
+    } else {
+      for (j = 0; j < c.questions.length; j++) {
+        q = c.questions[j];
+        h += '<div class="c-q">' + esc(q.question) + (q.multi ? ' <small>(puedes marcar varias)</small>' : '') + '</div>';
+        for (i = 0; i < q.options.length; i++) {
+          key = 'q' + j + 'o' + i;
+          on = !direct && isPicked(id, q.question, q.options[i]);
+          h += pickBtn(id, key, q.options[i], on);
+        }
+      }
+      if (!direct) {
+        var ready = allAnswered(t);
+        h += '<button type="button" class="c-btn c-send' + (ready ? '' : ' off') + '" data-send="' + esc(id) + '">' +
+          (ready ? 'ENVIAR RESPUESTA' : 'ELIGE EN CADA PREGUNTA') + '</button>';
+      }
+    }
+    if (direct) h += '<div class="c-hint">Toca una opción dos veces para enviarla a Claude</div>';
+    return h + '</div>';
+  }
+
+  function pickBtn(id, key, label, on) {
+    var conf = confirmPick === id + '|' + key;
+    return '<button type="button" class="c-btn' + (on ? ' on' : '') + (conf ? ' confirm' : '') + '" data-pick="' + esc(id + '|' + key) + '">' +
+      esc(label) + (conf ? '<small>TOCA OTRA VEZ PARA ENVIAR</small>' : '') + '</button>';
+  }
+
+  function isPicked(id, question, label) {
+    var a = picks[id] && picks[id][question];
+    return !!a && a.indexOf(label) !== -1;
+  }
+
+  function allAnswered(t) {
+    var qs = t.choices.questions, j;
+    for (j = 0; j < qs.length; j++) {
+      if (!picks[t.id] || !picks[t.id][qs[j].question] || !picks[t.id][qs[j].question].length) return false;
+    }
+    return true;
+  }
+
+  function findTicket(id) {
+    for (var i = 0; i < tickets.length; i++) if (tickets[i].id === id) return tickets[i];
+    return null;
+  }
+
+  // Traduce "b2" o "q0o1" a la pregunta y la opción.
+  function decodeKey(t, key) {
+    var m;
+    if (t.choices.type === 'buttons') {
+      m = /^b(\d+)$/.exec(key);
+      return m ? { label: t.choices.labels[+m[1]] } : null;
+    }
+    m = /^q(\d+)o(\d+)$/.exec(key);
+    if (!m) return null;
+    var q = t.choices.questions[+m[1]];
+    return q ? { q: q, label: q.options[+m[2]] } : null;
+  }
+
+  function onPick(id, key) {
+    var t = findTicket(id);
+    if (!t || !t.choices || sending[id]) return;
+    var d = decodeKey(t, key);
+    if (!d || d.label == null) return;
+    var direct = t.choices.type === 'buttons' || (t.choices.questions.length === 1 && !t.choices.questions[0].multi);
+    if (direct) {
+      if (confirmPick !== id + '|' + key) {
+        confirmPick = id + '|' + key;
+        clearTimeout(pickTimer);
+        pickTimer = setTimeout(function () { confirmPick = null; rerender(); }, 6000);
+        rerender();
+        return;
+      }
+      confirmPick = null;
+      clearTimeout(pickTimer);
+      if (t.choices.type === 'buttons') sendAnswer(t, { id: id, label: d.label }, d.label);
+      else {
+        var one = {};
+        one[d.q.question] = d.label;
+        sendAnswer(t, { id: id, answers: one }, d.label);
+      }
+      return;
+    }
+    // Varias preguntas: marcar / desmarcar.
+    var mine = picks[id] = picks[id] || {};
+    var cur = mine[d.q.question] || [];
+    if (d.q.multi) {
+      var at = cur.indexOf(d.label);
+      if (at === -1) cur = cur.concat([d.label]); else cur = cur.slice(0, at).concat(cur.slice(at + 1));
+    } else {
+      cur = cur[0] === d.label ? [] : [d.label];
+    }
+    mine[d.q.question] = cur;
+    rerender();
+  }
+
+  function onSend(id) {
+    var t = findTicket(id);
+    if (!t || !t.choices || sending[id]) return;
+    if (!allAnswered(t)) { toast('Falta elegir en alguna pregunta'); return; }
+    var answers = {}, qs = t.choices.questions, j, all = [];
+    for (j = 0; j < qs.length; j++) {
+      answers[qs[j].question] = qs[j].multi ? picks[id][qs[j].question] : picks[id][qs[j].question][0];
+      all.push([].concat(answers[qs[j].question]).join(', '));
+    }
+    sendAnswer(t, { id: id, answers: answers }, all.join(' / '));
+  }
+
+  function sendAnswer(t, body, shown) {
+    var id = t.id;
+    sending[id] = true;
+    rerender();
+    var x = new XMLHttpRequest();
+    openApi(x, 'POST', '/api/answer');
+    x.setRequestHeader('Content-Type', 'application/json');
+    x.timeout = 8000;
+    x.onload = function () {
+      var r = null;
+      try { r = JSON.parse(x.responseText); } catch (e) {}
+      delete sending[id];
+      if (x.status === 401) { needPin(x); return; }
+      if (x.status === 200 && r && r.ok) {
+        delete picks[id];
+        toast('✓ Enviado «' + shown + '» · Claude sigue trabajando');
+        var keep = [], i;
+        for (i = 0; i < tickets.length; i++) if (tickets[i].id !== id) keep.push(tickets[i]);
+        tickets = keep;
+      } else {
+        toast((r && r.why) || 'No se pudo enviar la respuesta');
+      }
+      rerender();
+    };
+    x.onerror = x.ontimeout = function () {
+      delete sending[id];
+      toast('No se pudo enviar: revisa la conexión con el Mac');
+      rerender();
+    };
+    x.send(JSON.stringify(body));
+  }
+
+  function render() {
+    var html = '', i, t, color, label;
+    for (i = 0; i < tickets.length; i++) {
+      t = tickets[i];
+      color = t.color || '#6B7280';
+      label = KIND[t.kind] || t.kind;
+      if (t.kind === 'done' && t.asks) label = '❓ TE PREGUNTA ALGO';
+      html +=
+        '<div class="ticket' + (URGENT[t.kind] ? ' urgent' : '') + '" data-open="' + esc(t.id) + '" data-kind="' + esc(t.kind) + '">' +
+          '<div class="t-head" style="background:' + esc(color) + ';color:' + textOn(color) + '">' +
+            // Deja partir nombres largos después de "/" o "-" y achica la letra si son muy largos.
+            '<div class="t-proj' + (String(t.project).length > 16 ? ' long' : '') + '">' +
+              esc(t.project).replace(/([\/\-])/g, '$1&#8203;') + '</div>' +
+            '<div class="t-no">#' + esc(t.ticket) + '</div>' +
+          '</div>' +
+          ((t.title || t.canOpen) ?
+            '<div class="t-sub"><div class="t-title">' + esc(t.title) + '</div>' +
+            (t.canOpen ? '<div class="t-open">ABRIR ↗</div>' : '') + '</div>' : '') +
+          '<div class="t-kind ' + (URGENT[t.kind] ? 'k-urgent' : 'k-done') + '">' + esc(label) + '</div>' +
+          '<div class="t-body" data-tid="' + esc(t.id) + '">' +
+            '<div class="t-more up">▲ DESLIZA PARA LEER MÁS ARRIBA</div>' +
+            '<div class="t-text" data-scroll="1">' + esc(t.text) + '</div>' +
+            '<div class="t-more down">▼ SIGUE ABAJO</div>' +
+          '</div>' +
+          choicesHtml(t) +
+          '<div class="t-foot">' +
+            '<div class="t-timer" data-since="' + t.since + '">--:--</div>' +
+            '<button type="button" class="t-bump' + (confirmId === t.id ? ' confirm' : '') + '" data-bump="' + esc(t.id) + '">' +
+              (confirmId === t.id ? '¿SEGURO?' : 'LISTO') +
+            '</button>' +
+          '</div>' +
+        '</div>';
+    }
+    html +=
+      '<div id="empty" style="display:' + (tickets.length ? 'none' : 'block') + '">' +
+        '<div class="big">✓</div><div class="h">Todo al día</div>' +
+        '<div class="s">Ninguna sesión te está esperando</div>' +
+      '</div>' +
+      (tickets.length ? '<div class="b-end"></div>' : '');
+    // Recuerda dónde ibas leyendo en cada tarjeta para no perderlo al refrescar.
+    var bodies = board.querySelectorAll('.t-body'), box, saved = {};
+    for (i = 0; i < bodies.length; i++) {
+      box = bodies[i].querySelector('.t-text');
+      saved[bodies[i].getAttribute('data-tid')] = {
+        top: box.scrollTop,
+        atBottom: box.scrollTop + box.clientHeight >= box.scrollHeight - 12
+      };
+    }
+    var chs = board.querySelectorAll('.t-choices[data-cid]'), savedC = {};
+    for (i = 0; i < chs.length; i++) savedC[chs[i].getAttribute('data-cid')] = chs[i].scrollTop;
+    var keepScroll = board.scrollLeft;
+    board.innerHTML = html;
+    board.scrollLeft = keepScroll;
+    chs = board.querySelectorAll('.t-choices[data-cid]');
+    for (i = 0; i < chs.length; i++) chs[i].scrollTop = savedC[chs[i].getAttribute('data-cid')] || 0;
+
+    // Se aplica dos veces: el navegador termina de acomodar el texto un instante después.
+    var placeText = function () {
+      var bs = board.querySelectorAll('.t-body'), j, st, bx;
+      for (j = 0; j < bs.length; j++) {
+        st = saved[bs[j].getAttribute('data-tid')];
+        bx = bs[j].querySelector('.t-text');
+        bx.scrollTop = st && !st.atBottom ? st.top : bx.scrollHeight;
+        updateMore(bs[j]);
+      }
+    };
+    placeText();
+    raf(placeText);
+    updateEdges();
+
+    var w = '';
+    if (working.length) {
+      w = 'Trabajando:';
+      for (i = 0; i < working.length; i++) {
+        w += '<span class="chip"><i style="background:' + esc(working[i].color) + '"></i>' + esc(working[i].project) + '</span>';
+      }
+    } else {
+      w = 'Ninguna sesión trabajando ahora';
+    }
+    $('working').innerHTML = w;
+  }
+
+  // ------------------------------------------------------------ fila deslizable
+
+  var raf = window.requestAnimationFrame || function (f) { return setTimeout(f, 16); };
+
+  function scrollToX(x) {
+    var max = board.scrollWidth - board.clientWidth;
+    x = Math.max(0, Math.min(max, x));
+    var start = board.scrollLeft, dist = x - start, t0 = Date.now(), dur = 380;
+    (function step() {
+      var p = Math.min(1, (Date.now() - t0) / dur);
+      p = 1 - Math.pow(1 - p, 3);
+      board.scrollLeft = start + dist * p;
+      if (p < 1) raf(step);
+    })();
+  }
+
+  // Cuenta las comandas escondidas a cada lado (y si alguna es urgente).
+  function hiddenSide() {
+    var cards = board.querySelectorAll('.ticket'), left = board.scrollLeft, right = left + board.clientWidth;
+    var r = { l: [], r: [], ul: false, ur: false }, i, c, mid;
+    for (i = 0; i < cards.length; i++) {
+      c = cards[i];
+      mid = c.offsetLeft + c.offsetWidth / 2;
+      if (mid < left) { r.l.push(c); if (URGENT[c.getAttribute('data-kind')]) r.ul = true; }
+      else if (mid > right) { r.r.push(c); if (URGENT[c.getAttribute('data-kind')]) r.ur = true; }
+    }
+    return r;
+  }
+
+  function paintEdge(el, n, urg, side) {
+    el.style.display = n ? 'block' : 'none';
+    if (!n) return;
+    el.className = 'edge' + (urg ? ' urg' : '');
+    el.innerHTML = (side === 'l' ? '← +' + n : '+' + n + ' →') + (urg ? '<small>URGENTE</small>' : '');
+  }
+
+  function updateEdges() {
+    var h = hiddenSide();
+    paintEdge($('edge-l'), h.l.length, h.ul, 'l');
+    paintEdge($('edge-r'), h.r.length, h.ur, 'r');
+  }
+
+  board.addEventListener('scroll', updateEdges, false);
+
+  // Muestra "más arriba" / "sigue abajo" según dónde esté el texto de cada tarjeta.
+  function updateMore(body) {
+    var box = body.querySelector('.t-text');
+    var up = box.scrollTop > 4;
+    var down = box.scrollTop + box.clientHeight < box.scrollHeight - 12;
+    body.className = 't-body' + (up ? ' can-up' : '') + (down ? ' can-down' : '');
+  }
+
+  // ------------------------------------------------------------ deslizar el texto con el dedo
+  // El Safari de los iPad viejos no deja deslizar un texto que está dentro de una fila
+  // que se desliza hacia los lados. Por eso el movimiento vertical se hace aquí a mano:
+  // dedo hacia arriba/abajo → se mueve el texto; hacia los lados → se mueve la fila.
+
+  var drag = null;
+  var touching = false;
+  var pendingRender = false;
+  var momentum = null;
+
+  function textBoxOf(el) {
+    while (el && el !== board) {
+      if (el.getAttribute && el.getAttribute('data-scroll')) return el;
+      el = el.parentNode;
+    }
+    return null;
+  }
+
+  // Mueve el texto; devuelve true si llegó a un extremo.
+  function moveText(box, top) {
+    var max = Math.max(0, box.scrollHeight - box.clientHeight);
+    var clamped = Math.max(0, Math.min(max, top));
+    box.scrollTop = clamped;
+    if (/\bt-body\b/.test(box.parentNode.className)) updateMore(box.parentNode);
+    return clamped === 0 || clamped === max;
+  }
+
+  function stopMomentum() {
+    if (momentum) { momentum.stop = true; momentum = null; }
+  }
+
+  function flushRender() {
+    if (pendingRender && !touching && !momentum) { pendingRender = false; rerender(); }
+  }
+
+  board.addEventListener('touchstart', function (e) {
+    stopMomentum();
+    touching = true;
+    var box = textBoxOf(e.target), p = e.touches[0];
+    drag = box ? { box: box, x: p.clientX, y: p.clientY, top: box.scrollTop, dir: null, pts: [{ y: p.clientY, t: Date.now() }] } : null;
+  }, { passive: true });
+
+  board.addEventListener('touchmove', function (e) {
+    if (!drag || e.touches.length !== 1) return;
+    var p = e.touches[0], dx = p.clientX - drag.x, dy = p.clientY - drag.y;
+    if (!drag.dir) {
+      if (!dx && !dy) return;
+      drag.dir = Math.abs(dy) > Math.abs(dx) ? 'v' : 'h';
+    }
+    if (drag.dir !== 'v') return; // hacia los lados lo maneja la fila
+    e.preventDefault();
+    moveText(drag.box, drag.top - dy);
+    drag.pts.push({ y: p.clientY, t: Date.now() });
+    if (drag.pts.length > 5) drag.pts.shift();
+  }, { passive: false });
+
+  // Inercia al soltar, como el deslizamiento normal de iOS.
+  function glide(box, v) {
+    var m = { stop: false }, last = Date.now();
+    momentum = m;
+    (function step() {
+      if (m.stop) return;
+      var now = Date.now(), dt = Math.max(1, now - last);
+      last = now;
+      var atEdge = moveText(box, box.scrollTop - v * dt);
+      v *= Math.pow(0.995, dt);
+      if (atEdge || Math.abs(v) < 0.02) { momentum = null; flushRender(); return; }
+      raf(step);
+    })();
+  }
+
+  function endTouch() {
+    touching = false;
+    var d = drag;
+    drag = null;
+    if (d && d.dir === 'v' && d.pts.length > 1) {
+      var a = d.pts[0], b = d.pts[d.pts.length - 1], dt = b.t - a.t;
+      var v = dt >= 16 && Date.now() - b.t < 80 ? (b.y - a.y) / dt : 0; // px por ms
+      v = Math.max(-3, Math.min(3, v)); // tope, por si el iPad reporta toques muy juntos
+      if (Math.abs(v) > 0.05) { glide(d.box, v); return; }
+    }
+    flushRender();
+  }
+  board.addEventListener('touchend', endTouch, false);
+  board.addEventListener('touchcancel', endTouch, false);
+
+  // Rueda del mouse o trackpad (para usarlo también desde la computadora).
+  board.addEventListener('wheel', function (e) {
+    var box = textBoxOf(e.target);
+    if (!box || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+    e.preventDefault();
+    moveText(box, box.scrollTop + e.deltaY);
+  }, { passive: false });
+
+  $('edge-r').addEventListener('click', function () {
+    var h = hiddenSide(), target = h.r[0], i;
+    if (h.ur) for (i = 0; i < h.r.length; i++) if (URGENT[h.r[i].getAttribute('data-kind')]) { target = h.r[i]; break; }
+    if (!target) return;
+    // Si hay una urgente escondida, la trae a la vista; si no, avanza una "página".
+    scrollToX(h.ur ? target.offsetLeft + target.offsetWidth + 14 - board.clientWidth : target.offsetLeft - 8);
+  }, false);
+
+  $('edge-l').addEventListener('click', function () {
+    var h = hiddenSide(), target = h.l[h.l.length - 1], i;
+    if (h.ul) for (i = h.l.length - 1; i >= 0; i--) if (URGENT[h.l[i].getAttribute('data-kind')]) { target = h.l[i]; break; }
+    if (!target) return;
+    scrollToX(h.ul ? target.offsetLeft - 8 : target.offsetLeft + target.offsetWidth + 14 - board.clientWidth);
+  }, false);
+
+  window.addEventListener('resize', function () { rerender(); }, false);
+
+  function tick() {
+    var now = serverNow(), d = new Date();
+    $('clock').innerHTML = pad(d.getHours()) + ':' + pad(d.getMinutes());
+
+    var timers = board.querySelectorAll('.t-timer'), i, el, age;
+    for (i = 0; i < timers.length; i++) {
+      el = timers[i];
+      age = now - Number(el.getAttribute('data-since'));
+      el.innerHTML = fmt(age);
+      el.className = 't-timer' + (age >= LATE_MS ? ' late' : age >= WARN_MS ? ' warn' : '');
+    }
+
+    var urgentCount = 0, lateCount = 0;
+    for (i = 0; i < tickets.length; i++) {
+      if (URGENT[tickets[i].kind]) urgentCount++;
+      if (now - tickets[i].since >= LATE_MS) lateCount++;
+    }
+    var c;
+    if (!tickets.length) c = '<span class="pill ok">0 esperando</span>';
+    else {
+      c = '<span class="pill">' + tickets.length + ' esperando</span>';
+      if (urgentCount) c += '<span class="pill urg">' + urgentCount + ' urgente' + (urgentCount > 1 ? 's' : '') + '</span>';
+    }
+    $('counts').innerHTML = c;
+
+    // Recordatorios mientras haya comandas sin atender.
+    var since = Date.now() - lastAlert;
+    if (urgentCount && since > URGENT_REPEAT_MS) ring(true);
+    else if (lateCount && since > LATE_REPEAT_MS) ring(false);
+
+    var off = Date.now() - lastOk > OFFLINE_AFTER_MS;
+    $('offline').style.display = off ? 'block' : 'none';
+    $('conn').className = off ? 'off' : '';
+    if (off) $('offline-s').innerHTML = 'Última señal hace ' + fmt(Date.now() - lastOk) + '. Revisa que el Mac esté encendido y en el mismo Wi-Fi.';
+  }
+
+  // ------------------------------------------------------------ botón LISTO
+
+  var toastTimer = null;
+  function toast(msg) {
+    var t = $('toast');
+    t.innerHTML = esc(msg);
+    t.className = 'show';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.className = ''; }, 2600);
+  }
+
+  // Tocar la tarjeta (fuera de LISTO) abre esa sesión en la app de Claude del Mac.
+  function openTicket(card, id) {
+    card.className += ' pressed';
+    setTimeout(function () { card.className = card.className.replace(' pressed', ''); }, 200);
+    toast('Abriendo en el Mac…');
+    var x = new XMLHttpRequest();
+    openApi(x, 'POST', '/api/open');
+    x.setRequestHeader('Content-Type', 'application/json');
+    x.timeout = 8000;
+    x.onload = function () {
+      var r = null;
+      try { r = JSON.parse(x.responseText); } catch (e) {}
+      if (x.status === 401) { needPin(x); return; }
+      if (r && r.how === 'session') toast('↗ Abierta en el Mac: ' + r.title);
+      else if (r && r.how === 'app') toast('No encontré esa sesión en la app: abrí la lista de sesiones que te esperan');
+      else toast('No se pudo abrir en el Mac');
+    };
+    x.onerror = x.ontimeout = function () { toast('No se pudo abrir en el Mac'); };
+    x.send(JSON.stringify({ id: id }));
+  }
+
+  function closest(el, attr) {
+    while (el && el !== board && !(el.getAttribute && el.getAttribute(attr))) el = el.parentNode;
+    return el && el !== board ? el : null;
+  }
+
+  board.addEventListener('click', function (e) {
+    var p = closest(e.target, 'data-pick');
+    if (p) {
+      var pk = p.getAttribute('data-pick'), bar = pk.lastIndexOf('|');
+      onPick(pk.slice(0, bar), pk.slice(bar + 1));
+      return;
+    }
+    var sd = closest(e.target, 'data-send');
+    if (sd) { onSend(sd.getAttribute('data-send')); return; }
+    if (closest(e.target, 'data-noopen')) return; // el área de botones no abre la sesión
+    var el = closest(e.target, 'data-bump');
+    if (!el) {
+      var card = closest(e.target, 'data-open');
+      if (card) openTicket(card, card.getAttribute('data-open'));
+      return;
+    }
+    var id = el.getAttribute('data-bump');
+    if (confirmId !== id) {
+      // Primer toque pide confirmación (evita descartar por accidente).
+      confirmId = id;
+      clearTimeout(confirmTimer);
+      confirmTimer = setTimeout(function () { confirmId = null; rerender(); }, 3000);
+      rerender();
+      return;
+    }
+    confirmId = null;
+    clearTimeout(confirmTimer);
+    var x = new XMLHttpRequest();
+    openApi(x, 'POST', '/api/dismiss');
+    x.setRequestHeader('Content-Type', 'application/json');
+    x.send(JSON.stringify({ id: id }));
+    var keep = [], i;
+    for (i = 0; i < tickets.length; i++) if (tickets[i].id !== id) keep.push(tickets[i]);
+    tickets = keep;
+    rerender();
+  }, false);
+
+  // ------------------------------------------------------------ instalar
+  // iOS no deja que una página se instale sola: el botón muestra cómo hacerlo con Safari.
+  // Dentro de la app ya instalada (navigator.standalone) el botón no aparece.
+  var installed = window.navigator.standalone === true;
+  var notSafari = /CriOS|FxiOS|EdgiOS/.test(window.navigator.userAgent);
+  if (!installed) $('install').style.display = 'inline-block';
+  $('install').addEventListener('click', function () {
+    if (notSafari) {
+      $('g-steps').innerHTML = '<li><span class="g-n">!</span><span>Abre esta misma dirección en <b>Safari</b>: desde Chrome no se puede instalar en este iPad.</span></li>';
+      $('guide').querySelector('.g-arrow').style.display = 'none';
+    }
+    $('guide').style.display = 'block';
+  }, false);
+  $('g-close').addEventListener('click', function () { $('guide').style.display = 'none'; }, false);
+
+  // Si se apagó el sonido a propósito, no insistir con el aviso azul.
+  paintSound();
+  rerender();
+  setInterval(tick, 1000);
+  poll();
+})();
+</script>
+</body>
+</html>
