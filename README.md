@@ -45,8 +45,15 @@ Las sesiones de Claude que ya tenías abiertas empiezan a avisar cuando las rein
 
 ## Configuración
 
+- **PIN**: el instalador te da uno al azar. Para poner el tuyo:
+
+  ```bash
+  ~/claude-control-center/cambiar-pin.sh
+  ```
+
+  Te pide el PIN nuevo dos veces (4 a 8 números) y se aplica al instante; el iPad te lo vuelve a pedir. Para ver el actual: `cambiar-pin.sh --ver`.
 - `config.json`
-  - `pin`: el código que pide el iPad. Si lo cambias, el iPad lo vuelve a pedir. Vacío = sin PIN.
+  - `pin`: el PIN (lo cambia `cambiar-pin.sh`; también puedes editarlo aquí). Vacío = sin PIN.
   - `responderDesdeIpad`: `"todas"`, `"prueba"` (solo sesiones cuyo primer mensaje contiene `[prueba-semaforo]`) o `"apagado"`.
 - `colors.json`: el color de cada proyecto. Los proyectos nuevos se agregan solos; cambia el código hex y se aplica en segundos.
 

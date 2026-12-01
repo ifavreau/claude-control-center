@@ -33,7 +33,7 @@ if [ "$MAJOR" -lt 18 ]; then say "Tu Node.js es la versión $MAJOR; necesitas la
 
 cd "$DIR"
 mkdir -p logs
-chmod +x hooks/*.sh install.sh uninstall.sh 2>/dev/null || true
+chmod +x hooks/*.sh install.sh uninstall.sh cambiar-pin.sh 2>/dev/null || true
 
 # Tu configuración (solo la primera vez: si ya existe, se respeta).
 if [ ! -f config.json ]; then
@@ -106,7 +106,7 @@ say "✅ Claude Control Center instalado."
 say ""
 say "   En el iPad, abre en Safari:  http://$HOST:$PORT"
 [ -n "$IP" ] && say "   (si no carga, prueba:        http://$IP:$PORT)"
-say "   Tu PIN:                      $PIN"
+say "   Tu PIN:                      $PIN   (para cambiarlo: $DIR/cambiar-pin.sh)"
 say ""
 say "   Luego toca «Instalar» arriba para dejarlo en la pantalla de inicio."
 say "   Si macOS pregunta si «node» puede aceptar conexiones, responde Permitir."
