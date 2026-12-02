@@ -369,6 +369,7 @@ function permissionText(ev) {
 // ---------------------------------------------------------------- máquina de estados
 
 function setWorking(s) {
+  if (s.state !== 'working') s.stateAt = Date.now(); // para ordenar los recientes sin que salten
   s.state = 'working';
   s.pendingTool = null;
   s.text = '';
@@ -383,6 +384,7 @@ function setWaiting(s, kind, text, tool, agoMs) {
     s.dismissed = false;
   }
   if (URGENT[kind]) s.dismissed = false;
+  if (s.state !== kind) s.stateAt = Date.now() - (agoMs || 0);
   s.state = kind;
   s.pendingTool = tool || null;
   s.text = tailOf(text || '', 8000);
@@ -699,6 +701,102 @@ setInterval(() => {
 
 // ---------------------------------------------------------------- vista para el iPad
 
+// Nombre grande y color de una sesión:
+//   1. la sección de la barra lateral, si la sesión está en una;
+//   2. si no tiene carpeta, el título de la sesión;
+//   3. si no, el nombre de la carpeta del proyecto.
+function naming(project, section, sessionTitle) {
+  if (section) return { label: section, sub: sessionTitle, persist: true, inherit: project !== NO_FOLDER ? project : null };
+  if (project === NO_FOLDER && sessionTitle) return { label: sessionTitle, sub: '', persist: false, inherit: null };
+  return { label: project, sub: sessionTitle, persist: true, inherit: null };
+}
+
+// ---------------------------------------------------------------- recientes
+// Sesiones con actividad en las últimas 24 h: las de la app de Claude (aunque este
+// servidor todavía no las haya visto) y las de la terminal que mandaron eventos.
+const RECENT_MS = 24 * HOUR;
+const RECENT_MAX = 15;
+const RECENT_RESCAN_MS = 10 * 1000;
+let recentCache = { at: 0, list: [] };
+const recentFiles = new Map(); // archivo → { mtime, info }
+
+function desktopRecent() {
+  const now = Date.now();
+  if (now - recentCache.at < RECENT_RESCAN_MS) return recentCache.list;
+  const list = [];
+  for (const account of listDirs(DESKTOP_DIR)) {
+    for (const org of listDirs(account)) {
+      let files = [];
+      try { files = fs.readdirSync(org); } catch (e) { continue; }
+      for (const f of files) {
+        if (f.indexOf('local_') !== 0 || !/\.json$/.test(f)) continue;
+        const file = path.join(org, f);
+        let st;
+        try { st = fs.statSync(file); } catch (e) { continue; }
+        if (now - st.mtimeMs > RECENT_MS) continue; // sin cambios en 24 h: no es reciente
+        let c = recentFiles.get(file);
+        if (!c || c.mtime !== st.mtimeMs) {
+          try {
+            const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+            c = { mtime: st.mtimeMs, info: {
+              local: d.sessionId, cliIds: [d.cliSessionId, d.lastAssistantCliSessionId].filter(Boolean),
+              title: d.title || '', cwd: d.cwd || d.originCwd || '', activity: Number(d.lastActivityAt) || 0,
+              archived: !!d.isArchived,
+            } };
+            recentFiles.set(file, c);
+          } catch (e) { continue; } // a medio escribir
+        }
+        const i = c.info;
+        if (!i.archived && i.local && now - i.activity < RECENT_MS) list.push(i);
+      }
+    }
+  }
+  recentCache = { at: now, list: list };
+  return list;
+}
+
+function recentState(s, now) {
+  if (!s) return 'idle';
+  if (s.state === 'working') return now - (s.lastSeen || 0) < WORKING_VISIBLE_MS ? 'working' : 'idle';
+  if (s.dismissed) return 'idle';
+  if (URGENT[s.state] || s.asks || (s.choices && isWaiting(s))) return 'asks';
+  return 'done';
+}
+
+function recentList(now, colors, markDirty, sections) {
+  const out = [];
+  const seen = new Set();
+  for (const d of desktopRecent()) {
+    let s = null;
+    for (const c of d.cliIds) if (db.sessions[c]) { s = db.sessions[c]; break; }
+    if (s) seen.add(s.id);
+    const project = s && s.project ? s.project : (d.cwd ? findProject(d.cwd) : NO_FOLDER);
+    const n = naming(project, sections.get(d.local), d.title || (s && (s.desktopTitle || s.title)) || '');
+    out.push({
+      id: s ? s.id : null, local: d.local, project: n.label, title: n.sub,
+      color: colorFor(n.label, colors, markDirty, n.persist, n.inherit),
+      state: recentState(s, now), at: Math.max(d.activity, s ? s.lastSeen || 0 : 0), canOpen: true,
+      order: s ? s.stateAt || s.since || s.lastSeen || d.activity : d.activity,
+    });
+  }
+  // Sesiones de la terminal (no están en la app): solo las conoce el servidor.
+  for (const id of Object.keys(db.sessions)) {
+    const s = db.sessions[id];
+    if (seen.has(id) || s.desktopId || now - (s.lastSeen || 0) > RECENT_MS) continue;
+    const n = naming(s.project || NO_FOLDER, null, s.title || '');
+    out.push({
+      id: s.id, local: null, project: n.label, title: n.sub,
+      color: colorFor(n.label, colors, markDirty, n.persist, n.inherit),
+      state: recentState(s, now), at: s.lastSeen || 0, canOpen: false,
+      order: s.stateAt || s.since || s.lastSeen || 0,
+    });
+  }
+  // Orden por el último cambio de estado (empezó, terminó, preguntó…), no por cada acción:
+  // así dos sesiones trabajando a la vez no se intercambian el lugar cada pocos segundos.
+  out.sort((a, b) => b.order - a.order);
+  return out.slice(0, RECENT_MAX).map((r) => { delete r.order; return r; });
+}
+
 function snapshot() {
   const now = Date.now();
   const colors = readColors();
@@ -719,26 +817,12 @@ function snapshot() {
     const project = s.project || NO_FOLDER;
     if (!s.desktopId) refreshDesktop(s, false); // como mucho un escaneo cada 30 s
 
-    // Nombre grande de la comanda:
-    //   1. la sección de la barra lateral, si la sesión está en una;
-    //   2. si no tiene carpeta, el título de la sesión;
-    //   3. si no, el nombre de la carpeta del proyecto.
     const section = s.desktopId ? sections.get(s.desktopId) : null;
-    const sessionTitle = s.desktopTitle || s.title || '';
-    let label = project;
-    let sub = sessionTitle;
-    let persist = true;
-    if (section) {
-      label = section;
-    } else if (project === NO_FOLDER && sessionTitle) {
-      label = sessionTitle;
-      sub = '';
-      persist = false;
-    }
+    const n = naming(project, section, s.desktopTitle || s.title || '');
     const base = {
-      id: s.id, project: label,
-      color: colorFor(label, colors, markDirty, persist, section && project !== NO_FOLDER ? project : null),
-      title: sub, canOpen: !!s.desktopId,
+      id: s.id, project: n.label,
+      color: colorFor(n.label, colors, markDirty, n.persist, n.inherit),
+      title: n.sub, canOpen: !!s.desktopId,
     };
     if (s.state === 'working') {
       if (age < WORKING_VISIBLE_MS) working.push(base);
@@ -751,12 +835,15 @@ function snapshot() {
     }
   }
 
+  let recent = [];
+  try { recent = recentList(now, colors, markDirty, sections); } catch (e) { console.error('Error armando recientes:', e); }
+
   if (dirty) {
     try { fs.writeFileSync(COLORS_FILE, JSON.stringify(colors, null, 2) + '\n'); } catch (e) { /* ignorar */ }
   }
   tickets.sort((a, b) => a.since - b.since);
   working.sort((a, b) => a.project.localeCompare(b.project));
-  return { now: now, tickets: tickets, working: working };
+  return { now: now, tickets: tickets, working: working, recent: recent };
 }
 
 // ---------------------------------------------------------------- HTTP
@@ -887,7 +974,15 @@ const server = http.createServer((req, res) => {
   if (req.method === 'POST' && url === '/api/open') {
     return readBody(req, (err, body) => {
       let id = null;
-      try { id = JSON.parse(body).id; } catch (e) { /* ignorar */ }
+      let local = null;
+      try { const b = JSON.parse(body); id = b.id; local = b.local; } catch (e) { /* ignorar */ }
+      if (!(id && db.sessions[id]) && typeof local === 'string' && /^local_[0-9a-f-]+$/i.test(local)) {
+        const d = desktopRecent().find((x) => x.local === local);
+        if (!d) return send(res, 404, 'application/json', JSON.stringify({ ok: false }));
+        execFile('/usr/bin/open', ['claude://code/continue?session=' + local + '&source=desktop_action']);
+        console.log(new Date().toISOString(), 'ABRIR (reciente) ·', d.title);
+        return send(res, 200, 'application/json', JSON.stringify({ ok: true, how: 'session', title: d.title || 'la sesión' }));
+      }
       const s = id && db.sessions[id];
       if (!s) return send(res, 404, 'application/json', JSON.stringify({ ok: false }));
       const how = openOnMac(s);

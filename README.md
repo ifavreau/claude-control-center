@@ -10,7 +10,7 @@ Si trabajas con muchas sesiones de Claude a la vez, es fácil que una se quede e
 - **Responder desde el iPad**: los botones de seguimiento del final de cada turno y las preguntas con opciones aparecen en la tarjeta. Tocas y Claude sigue trabajando.
 - **Toca la tarjeta** y el Mac abre esa sesión en la app de Claude.
 - **LISTO** descarta una tarjeta a mano; también se va sola cuando le respondes a la sesión.
-- Abajo, las sesiones que están trabajando ahora mismo.
+- **Recientes**: abajo, una franja con tus sesiones de las últimas 24 h (trabajando, te espera, terminó o en pausa). Toca una y se abre en el Mac.
 
 ## Requisitos
 

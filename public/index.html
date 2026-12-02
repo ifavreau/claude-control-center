@@ -139,13 +139,30 @@
   #empty .h { font-size: 40px; font-weight: 900; margin-top: 16px; }
   #empty .s { font-size: 18px; color: #7c8794; margin-top: 10px; }
 
-  /* ---------- sesiones trabajando ---------- */
-  #working {
-    -webkit-flex: 0 0 auto; flex: 0 0 auto; padding: 10px 16px; min-height: 46px; background: #15181d;
-    border-top: 2px solid #232831; white-space: nowrap; overflow: hidden; font-size: 14px; color: #7c8794;
+  /* ---------- recientes (franja de abajo) ---------- */
+  #working { -webkit-flex: 0 0 auto; flex: 0 0 auto; background: #15181d; border-top: 2px solid #232831; padding: 8px 0 10px; }
+  .r-head { font-size: 12px; font-weight: 900; letter-spacing: .08em; color: #7c8794; padding: 0 16px 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .r-head span { font-weight: 400; letter-spacing: 0; }
+  .r-none { font-size: 14px; color: #7c8794; padding: 4px 16px 6px; }
+  #recent { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; white-space: nowrap; padding: 0 12px; }
+  #recent::-webkit-scrollbar { display: none; }
+  #recent { scrollbar-width: none; }
+  .rc {
+    display: inline-block; vertical-align: top; width: 205px; margin: 0 4px; padding: 7px 11px 8px; border-radius: 10px;
+    background: #1b1f26; border-top: 4px solid #6b7280; white-space: normal; cursor: pointer;
   }
-  .chip { display: inline-block; max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; padding: 4px 12px 4px 8px; border-radius: 999px; background: #232831; color: #e8eaed; margin-left: 8px; font-weight: 700; }
-  .chip i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+  .rc.pressed { opacity: .55; }
+  .rc.r-asks { background: #2a1517; }
+  .r-proj, .r-title, .r-st { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .r-proj { font-size: 11px; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; color: #9aa3ad; }
+  .r-title { font-size: 15px; font-weight: 800; color: #e8eaed; margin-top: 2px; }
+  .r-st { font-size: 12px; color: #9aa3ad; margin-top: 3px; }
+  .r-st i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 0; background: #4b5563; }
+  .r-st i.st-working { background: #22c55e; -webkit-animation: blink 1.4s ease-in-out infinite; animation: blink 1.4s ease-in-out infinite; }
+  .r-st i.st-asks { background: #ef4444; }
+  .r-st i.st-done { background: #f59e0b; }
+  @-webkit-keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
+  @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
 
   /* ---------- sin conexión y destello ---------- */
   #offline {
@@ -298,6 +315,11 @@
   var lastOk = Date.now();
   var tickets = [];
   var working = [];
+  var recent = [];
+  var recentSig = '';
+  var recentTouching = false;
+  var recentPending = false;
+  var R_STATE = { working: 'trabajando', asks: 'te espera', done: 'terminó', idle: 'en pausa' };
   var signature = '';
   var seen = {};
   var firstLoad = true;
@@ -353,6 +375,8 @@
     lastOk = Date.now();
     tickets = [];
     working = [];
+    recent = [];
+    if (typeof renderRecent === 'function') renderRecent(true);
     $('pin').style.display = 'block';
     paintPin(pinMessage(r));
     rerender();
@@ -535,6 +559,7 @@
   function onData(d) {
     tickets = d.tickets || [];
     working = d.working || [];
+    recent = d.recent || [];
     var newUrgent = false, newSoft = false, i, t, key, nextSeen = {};
     for (i = 0; i < tickets.length; i++) {
       t = tickets[i];
@@ -550,9 +575,10 @@
 
     if (sig() !== signature) rerender();
     else tick();
+    renderRecent(false);
   }
 
-  function sig() { return JSON.stringify([tickets, working, confirmId, picks, confirmPick, sending]); }
+  function sig() { return JSON.stringify([tickets, confirmId, picks, confirmPick, sending]); }
 
   function rerender() {
     // No redibujar con el dedo encima: se perdería el gesto. Se hace al soltar.
@@ -782,17 +808,71 @@
     raf(placeText);
     updateEdges();
 
-    var w = '';
-    if (working.length) {
-      w = 'Trabajando:';
-      for (i = 0; i < working.length; i++) {
-        w += '<span class="chip"><i style="background:' + esc(working[i].color) + '"></i>' + esc(working[i].project) + '</span>';
-      }
-    } else {
-      w = 'Ninguna sesión trabajando ahora';
-    }
-    $('working').innerHTML = w;
   }
+
+  // ------------------------------------------------------------ recientes
+  // Franja de abajo: las sesiones con actividad en las últimas 24 h. Se redibuja aparte
+  // (y nunca con el dedo encima) para no cortar el deslizamiento.
+  function ageText(at) {
+    var m = Math.floor((serverNow() - at) / 60000);
+    if (m < 1) return 'ahora';
+    if (m < 60) return 'hace ' + m + ' min';
+    return 'hace ' + Math.floor(m / 60) + ' h';
+  }
+
+  function renderRecent(force) {
+    var key = JSON.stringify(recent.map(function (r) { return [r.id, r.local, r.project, r.title, r.color, r.state, r.canOpen]; }));
+    if (!force && key === recentSig) { tickRecent(); return; }
+    if (recentTouching) { recentPending = true; return; }
+    recentSig = key;
+    var box = $('recent'), keep = box ? box.scrollLeft : 0, h, i, r, title, proj;
+    h = '<div class="r-head">RECIENTES · ' + recent.length + ' <span>— últimas 24 h, la que cambió hace menos primero · toca una para abrirla en el Mac</span></div>';
+    if (!recent.length) h += '<div class="r-none">Ninguna sesión en las últimas 24 horas</div>';
+    else {
+      h += '<div id="recent">';
+      for (i = 0; i < recent.length; i++) {
+        r = recent[i];
+        title = r.title || r.project;
+        proj = r.title ? r.project : 'Sin carpeta';
+        h += '<div class="rc' + (r.state === 'asks' ? ' r-asks' : '') + '" data-ri="' + i + '" style="border-top-color:' + esc(r.color || '#6b7280') + '">' +
+          '<div class="r-proj">' + esc(proj) + '</div>' +
+          '<div class="r-title">' + esc(title) + '</div>' +
+          '<div class="r-st"><i class="st-' + esc(r.state) + '"></i>' + esc(R_STATE[r.state] || '') +
+            ' · <span class="r-age" data-ri="' + i + '">' + esc(ageText(r.at)) + '</span></div>' +
+        '</div>';
+      }
+      h += '</div>';
+    }
+    $('working').innerHTML = h;
+    if ($('recent')) $('recent').scrollLeft = keep;
+  }
+
+  function tickRecent() {
+    var ages = $('working').querySelectorAll('.r-age'), i, r;
+    for (i = 0; i < ages.length; i++) {
+      r = recent[Number(ages[i].getAttribute('data-ri'))];
+      if (r) ages[i].innerHTML = ageText(r.at);
+    }
+  }
+
+  $('working').addEventListener('touchstart', function () { recentTouching = true; }, { passive: true });
+  function recentTouchEnd() {
+    recentTouching = false;
+    // espera a que termine el deslizamiento con inercia antes de redibujar
+    setTimeout(function () { if (recentPending && !recentTouching) { recentPending = false; renderRecent(true); } }, 900);
+  }
+  $('working').addEventListener('touchend', recentTouchEnd, false);
+  $('working').addEventListener('touchcancel', recentTouchEnd, false);
+
+  $('working').addEventListener('click', function (e) {
+    var el = e.target;
+    while (el && el !== this && !(el.getAttribute && el.getAttribute('data-ri') && /\brc\b/.test(el.className))) el = el.parentNode;
+    if (!el || el === this) return;
+    var r = recent[Number(el.getAttribute('data-ri'))];
+    if (!r) return;
+    if (!r.canOpen) { toast('Esa sesión es de la terminal: ábrela allá'); return; }
+    openSession(el, r.local ? { id: r.id, local: r.local } : { id: r.id });
+  }, false);
 
   // ------------------------------------------------------------ fila deslizable
 
@@ -1005,7 +1085,9 @@
   }
 
   // Tocar la tarjeta (fuera de LISTO) abre esa sesión en la app de Claude del Mac.
-  function openTicket(card, id) {
+  function openTicket(card, id) { openSession(card, { id: id }); }
+
+  function openSession(card, body) {
     card.className += ' pressed';
     setTimeout(function () { card.className = card.className.replace(' pressed', ''); }, 200);
     toast('Abriendo en el Mac…');
@@ -1022,7 +1104,7 @@
       else toast('No se pudo abrir en el Mac');
     };
     x.onerror = x.ontimeout = function () { toast('No se pudo abrir en el Mac'); };
-    x.send(JSON.stringify({ id: id }));
+    x.send(JSON.stringify(body));
   }
 
   function closest(el, attr) {
@@ -1085,7 +1167,8 @@
   // Si se apagó el sonido a propósito, no insistir con el aviso azul.
   paintSound();
   rerender();
-  setInterval(tick, 1000);
+  renderRecent(true);
+  setInterval(function () { tick(); tickRecent(); }, 1000);
   poll();
 })();
 </script>
