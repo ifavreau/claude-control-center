@@ -556,7 +556,21 @@
     x.send();
   }
 
+  // Si el Mac tiene una versión nueva de esta página, recargar. La app instalada en la
+  // pantalla de inicio no se recarga sola al volver a abrirla: sigue con la que tenía.
+  var pageVersion = null;
+  function checkVersion(v) {
+    if (!v) return false;
+    if (pageVersion === null) { pageVersion = v; return false; }
+    if (v === pageVersion) return false;
+    try { window.location.reload(); } catch (e) {}
+    return true;
+  }
+  // Al volver a la app desde otra (iOS la "despierta" sin recargar), pedir datos ya.
+  window.addEventListener('pageshow', function (e) { if (e.persisted) window.location.reload(); }, false);
+
   function onData(d) {
+    if (checkVersion(d.v)) return;
     tickets = d.tickets || [];
     working = d.working || [];
     recent = d.recent || [];

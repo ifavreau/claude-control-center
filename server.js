@@ -843,7 +843,10 @@ function snapshot() {
   }
   tickets.sort((a, b) => a.since - b.since);
   working.sort((a, b) => a.project.localeCompare(b.project));
-  return { now: now, tickets: tickets, working: working, recent: recent };
+  // Versión de la página: si cambia, el iPad se recarga solo (la app instalada no lo hace sola).
+  let v = 0;
+  try { v = Math.floor(fs.statSync(INDEX_FILE).mtimeMs); } catch (e) { /* ignorar */ }
+  return { now: now, v: v, tickets: tickets, working: working, recent: recent };
 }
 
 // ---------------------------------------------------------------- HTTP
