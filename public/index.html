@@ -593,6 +593,12 @@
     safePlay(urgent ? sounds.urgent : sounds.soft);
   }
 
+  // En la app de Android no hace falta tocar para activar el sonido.
+  if (/ControlCenterApp/.test(window.navigator.userAgent)) {
+    sounds = buildSounds();
+    unlocked = true;
+  }
+
   $('unlock').addEventListener('click', unlockSound, false);
   $('sound').addEventListener('click', function () {
     if (!unlocked) { unlockSound(); return; }
@@ -1233,8 +1239,8 @@
 
   // ------------------------------------------------------------ instalar
   // iOS no deja que una página se instale sola: el botón muestra cómo hacerlo con Safari.
-  // Dentro de la app ya instalada (navigator.standalone) el botón no aparece.
-  var installed = window.navigator.standalone === true;
+  // Dentro de la app ya instalada (navigator.standalone, o la app de Android) el botón no aparece.
+  var installed = window.navigator.standalone === true || /ControlCenterApp/.test(window.navigator.userAgent);
   var notSafari = /CriOS|FxiOS|EdgiOS/.test(window.navigator.userAgent);
   if (!installed) $('install').style.display = 'inline-block';
   $('install').addEventListener('click', function () {

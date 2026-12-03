@@ -36,6 +36,21 @@ Al terminar te dice la dirección que debes abrir en el iPad y tu **PIN**. Luego
 
 Las sesiones de Claude que ya tenías abiertas empiezan a avisar cuando las reinicias.
 
+## App para Android (pantalla del carro o tablet)
+
+Para pantallas Android que tienen navegador y dejan instalar apps (radios Android de carro, tablets). No es para Android Auto, que solo proyecta el teléfono. La app abre Control Center a pantalla completa, sin barra del navegador, con la pantalla siempre encendida y el sonido activado.
+
+1. En el Mac, arma la app (necesita Android Studio instalado, que trae el SDK de Android y Java):
+
+   ```bash
+   ~/claude-control-center/android/build.sh
+   ```
+
+2. En la pantalla Android, abre en su navegador `http://<la IP de tu Mac>:7777/app.apk`, descárgala e instálala (te pedirá permitir instalar apps de ese navegador).
+3. Ábrela: busca tu Mac sola en la red (o escribe su dirección) y te pide el PIN una vez.
+
+El botón «atrás» abre un menú para cambiar de Mac, recargar o salir. Si el Mac cambia de dirección, la app lo vuelve a buscar sola. La primera vez, `build.sh` crea tu clave de firma en `android/firma/`: guárdala, porque para actualizar la app hay que firmarla siempre con la misma.
+
 ## Qué instala
 
 - Un servidor pequeño (`server.js`, sin dependencias) que corre en tu Mac en el puerto 7777 y arranca solo al iniciar sesión (LaunchAgent `local.claude-semaforo`).

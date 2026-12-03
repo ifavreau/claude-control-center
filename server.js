@@ -1017,6 +1017,20 @@ const server = http.createServer((req, res) => {
     });
   }
 
+  // La app de Android (para la pantalla del carro), si ya la armaste con android/build.sh.
+  // Sin PIN: es solo la app; para ver o responder igual pide el PIN.
+  if (req.method === 'GET' && (url === '/app.apk' || url === '/ControlCenter.apk')) {
+    return fs.readFile(path.join(ROOT, 'android', 'ControlCenter.apk'), (err, data) => {
+      if (err) return send(res, 404, 'text/plain; charset=utf-8', 'Todavía no hay app de Android: en el Mac corre android/build.sh');
+      res.writeHead(200, {
+        'Content-Type': 'application/vnd.android.package-archive',
+        'Content-Disposition': 'attachment; filename="ControlCenter.apk"',
+        'Cache-Control': 'no-store',
+      });
+      res.end(data);
+    });
+  }
+
   send(res, 404, 'text/plain', 'No existe');
 });
 

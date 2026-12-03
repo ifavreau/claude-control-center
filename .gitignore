@@ -6,3 +6,6 @@ logs/
 local.claude-semaforo.plist
 *.bak*
 .DS_Store
+android/build/
+android/firma/
+android/*.apk
