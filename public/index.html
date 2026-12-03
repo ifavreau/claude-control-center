@@ -193,7 +193,7 @@
   #pin-keys { width: 330px; margin: 10px auto 0; }
   #pin-keys button {
     width: 96px; height: 76px; margin: 7px; border: 0; border-radius: 16px; background: #232831; color: #fff;
-    font-size: 32px; font-weight: 800; font-family: inherit; -webkit-appearance: none;
+    font-size: 32px; font-weight: 800; font-family: inherit; -webkit-appearance: none; vertical-align: top;
   }
   #pin-keys button.ok { background: #16a34a; font-size: 22px; }
   #pin-keys button.del { font-size: 24px; }
@@ -238,6 +238,74 @@
 
   @media (max-width: 900px) { .ticket { width: 300px; width: calc(40vw - 16px); } }
   @media (max-width: 620px) { .ticket { width: 75vw; width: calc(78vw - 16px); } #brand { display: none; } }
+
+  /* ---------- pantallas bajitas y anchas (p. ej. la pantalla del carro) ---------- */
+  /* Si algo no cabe, la pantalla del PIN y la guía se pueden deslizar. */
+  #pin, #guide { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  @media (max-height: 560px) {
+    /* PIN: teclado en 2 filas de 6, que cabe en pantallas anchas y bajitas */
+    #pin { padding-top: 10px; }
+    #pin .p-h { font-size: 22px; }
+    #pin .p-s { font-size: 12px; margin-top: 2px; }
+    #pin-dots { height: 34px; margin-top: 6px; font-size: 26px; }
+    #pin-msg { height: 20px; font-size: 14px; }
+    #pin-keys { width: 640px; max-width: 98%; margin-top: 2px; }
+    #pin-keys button { width: 92px; height: 58px; margin: 5px; font-size: 26px; }
+    #pin-keys button.ok { font-size: 17px; }
+    #pin .credit { margin-top: 6px; }
+
+    /* barra de arriba */
+    #bar { height: 44px; padding: 0 10px; }
+    #brand { font-size: 13px; }
+    #counts { font-size: 14px; }
+    .pill { padding: 3px 10px; }
+    #sound { height: 34px; width: 40px; font-size: 17px; }
+    #install { height: 34px; font-size: 13px; padding: 0 10px; }
+    #clock { font-size: 20px; min-width: 60px; }
+    #unlock { padding: 6px; font-size: 15px; }
+
+    /* comandas */
+    #board { padding: 8px 6px 10px; }
+    .t-head { min-height: 38px; padding: 6px 10px; }
+    .t-proj { font-size: 17px; }
+    .t-proj.long { font-size: 15px; }
+    .t-no { font-size: 14px; }
+    .t-sub { padding-top: 4px; }
+    .t-kind { margin-top: 4px; font-size: 13px; }
+    .t-body { margin-top: 2px; }
+    .t-text { font-size: 16px; line-height: 1.35; }
+    .t-foot { margin-top: 4px; }
+    .t-timer { font-size: 22px; padding: 4px 10px; }
+    .t-bump { font-size: 14px; padding: 0 14px; }
+    .t-choices { padding: 6px 8px 2px; }
+    .c-btn { padding: 9px 10px; font-size: 16px; margin-bottom: 6px; }
+    #empty { margin-top: 3vh; }
+    #empty .big { font-size: 64px; }
+    #empty .h { font-size: 28px; margin-top: 6px; }
+
+    /* recientes */
+    #working { padding: 5px 0 6px; }
+    .r-head { font-size: 11px; padding-bottom: 4px; }
+    .rc { padding: 5px 9px 6px; width: 190px; }
+    .r-proj { font-size: 10px; }
+    .r-title { font-size: 13px; margin-top: 1px; }
+    .r-st { font-size: 11px; margin-top: 1px; }
+
+    /* guía de instalación */
+    #guide .g-box { margin-top: 16px; padding: 16px 20px; }
+    #guide .g-arrow { font-size: 40px; }
+    #guide li { font-size: 16px; margin-bottom: 8px; }
+    #guide ol { margin-top: 12px; }
+    #guide .g-close { height: 44px; margin-top: 10px; }
+  }
+  /* Muy bajitas: aún más compacto */
+  @media (max-height: 380px) {
+    #pin .p-s { display: none; }
+    #pin-dots { height: 28px; margin-top: 2px; }
+    #pin-keys button { height: 48px; margin: 4px; font-size: 22px; }
+    .r-proj { display: none; }
+    .t-sub { display: none; }
+  }
 </style>
 </head>
 <body>
