@@ -255,6 +255,16 @@
   .p-head { display: flex; align-items: center; font-size: 13px; font-weight: 900; letter-spacing: .08em; color: #7c8794; padding: 0 2px 9px; }
   .p-head span { flex: 1; min-width: 0; font-weight: 400; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .p-head button { border: 0; border-radius: 9px; height: 36px; padding: 0 14px; margin-left: 10px; background: #2a2f37; color: #fef3c7; font-size: 15px; font-weight: 800; font-family: inherit; white-space: nowrap; }
+  #app.tab-pend .edge { display: none !important; } /* las flechas de las tarjetas no van sobre la lista */
+  .p-top { position: -webkit-sticky; position: sticky; top: -10px; z-index: 2; background: #0e1116; margin: -10px -14px 6px; padding: 10px 14px 4px; }
+  .p-chips { display: flex; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
+  .p-chips::-webkit-scrollbar { display: none; }
+  .pc { flex: 0 0 auto; border: 0; border-radius: 999px; height: 38px; padding: 0 15px; margin-right: 8px; background: #20252c; color: #c9ced6;
+    font-size: 15px; font-weight: 800; font-family: inherit; white-space: nowrap; box-shadow: inset 0 0 0 2px #2a2f37; }
+  .pc i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 7px; vertical-align: 0; }
+  .pc b { font-weight: 900; color: #7c8794; margin-left: 6px; }
+  .pc.on { background: #f6f1e4; color: #15130f; box-shadow: none; }
+  .pc.on b { color: #6f6758; }
   .p-none { text-align: center; color: #4ade80; font-size: 30px; font-weight: 900; margin-top: 9vh; }
   .p-none div { font-size: 16px; font-weight: 400; color: #7c8794; margin-top: 8px; }
   .pi { display: flex; align-items: center; background: #f6f1e4; color: #15130f; border-left: 9px solid #6b7280; border-radius: 0 7px 7px 0;
@@ -345,6 +355,8 @@
   @media (max-height: 560px) {
     #app.tab-pend #working { display: none; } /* pantallas bajitas: más espacio para la lista */
     #pend { padding: 6px 10px 10px; }
+    .p-top { top: -6px; margin: -6px -10px 4px; padding: 6px 10px 2px; }
+    .pc { height: 32px; padding: 0 12px; font-size: 13px; }
     .p-head { padding-bottom: 5px; }
     .p-head button { height: 30px; font-size: 13px; }
     .pi { padding: 6px 8px 6px 10px; margin-bottom: 6px; }
@@ -1276,6 +1288,9 @@
   // cerrar cada turno). Se ven en su propia pestaña, encima de las tarjetas.
   var pend = [], day = 0, tab = 'board', countsHtml = '', pendSig = '', tabTimer = null;
   var pendTouching = false, pendPending = false, hiddenPend = {};
+  // Sección elegida en la barra de arriba ('' = todas). Cada aparato la recuerda.
+  var pendFilter = '';
+  try { pendFilter = window.localStorage.getItem('semaforo-pend-seccion') || ''; } catch (e) {}
   var TAB_BACK_MS = 3 * 60 * 1000; // sin tocar nada, vuelve solo a las tarjetas
 
   function setTab(t) {
@@ -1308,17 +1323,37 @@
   }
 
   function renderPend(force) {
-    var key = JSON.stringify(pend.map(function (p) { return [p.key, p.hash, p.color, p.project, p.title]; }));
+    // Secciones (proyectos) en el orden en que aparecen: la más reciente primero.
+    var secs = [], byName = {}, i, p;
+    for (i = 0; i < pend.length; i++) {
+      p = pend[i];
+      if (!byName[p.project]) { byName[p.project] = { name: p.project, color: p.color, n: 0 }; secs.push(byName[p.project]); }
+      byName[p.project].n++;
+    }
+    if (pendFilter && !byName[pendFilter]) pendFilter = ''; // esa sección ya no tiene pendientes
+    var key = JSON.stringify(pend.map(function (q) { return [q.key, q.hash, q.color, q.project, q.title]; })) + '|' + pendFilter;
     if (!force && key === pendSig) { tickPend(); return; }
     if (pendTouching) { pendPending = true; return; }
     pendSig = key;
-    var box = $('pend'), keep = box.scrollTop, h, i, p;
-    h = '<div class="p-head">PENDIENTES · ' + pend.length +
+    var box = $('pend'), keep = box.scrollTop, h, shown = 0;
+    var chipsBox = box.querySelector('.p-chips'), keepChips = chipsBox ? chipsBox.scrollLeft : 0;
+    h = '<div class="p-top"><div class="p-head">PENDIENTES · ' + pend.length +
       '<span>&nbsp;— terminaron con algo sin hacer · toca una para abrirla en el Mac</span>' +
       '<button type="button" id="p-sum">☀️ Resumen de ayer</button></div>';
+    if (secs.length > 1) {
+      h += '<div class="p-chips"><button type="button" class="pc' + (pendFilter ? '' : ' on') + '" data-pf="">Todas<b>' + pend.length + '</b></button>';
+      for (i = 0; i < secs.length; i++) {
+        h += '<button type="button" class="pc' + (pendFilter === secs[i].name ? ' on' : '') + '" data-pf="' + esc(secs[i].name) + '">' +
+          '<i style="background:' + esc(secs[i].color || '#6b7280') + '"></i>' + esc(secs[i].name) + '<b>' + secs[i].n + '</b></button>';
+      }
+      h += '</div>';
+    }
+    h += '</div>';
     if (!pend.length) h += '<div class="p-none">✓ Nada pendiente<div>Ninguna sesión de esta semana quedó a medias</div></div>';
     for (i = 0; i < pend.length; i++) {
       p = pend[i];
+      if (pendFilter && p.project !== pendFilter) continue;
+      shown++;
       h += '<div class="pi" data-pi="' + i + '" style="border-left-color:' + esc(p.color || '#6b7280') + '">' +
         '<div class="pi-main">' +
           '<div class="pi-proj">' + esc(p.project) + ' · <span class="pi-age" data-pi="' + i + '">' + esc(ageLong(p.at)) + '</span></div>' +
@@ -1335,6 +1370,15 @@
     }
     box.innerHTML = h;
     box.scrollTop = keep;
+    chipsBox = box.querySelector('.p-chips');
+    if (chipsBox) chipsBox.scrollLeft = keepChips;
+  }
+
+  function setPendFilter(name) {
+    pendFilter = name;
+    try { window.localStorage.setItem('semaforo-pend-seccion', name); } catch (e) {}
+    renderPend(true);
+    $('pend').scrollTop = 0;
   }
 
   function tickPend() {
@@ -1370,6 +1414,9 @@
     tabTimer = setTimeout(function () { setTab('board'); }, TAB_BACK_MS);
     var el = e.target;
     if (el.id === 'p-sum') { openSummary(); return; }
+    var chip = el;
+    while (chip && chip !== this && !(chip.hasAttribute && chip.hasAttribute('data-pf'))) chip = chip.parentNode;
+    if (chip && chip !== this) { setPendFilter(chip.getAttribute('data-pf')); return; }
     var act = el.getAttribute && el.getAttribute('data-pact');
     if (act) { pendAction(pend[Number(el.getAttribute('data-pi'))], act); return; }
     while (el && el !== this) {
