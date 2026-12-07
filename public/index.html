@@ -249,6 +249,8 @@
   .pill.tabbtn.off { background: transparent; color: #7c8794; box-shadow: inset 0 0 0 2px #2a2f37; }
   .pill.pendp { background: #92400e; color: #fef3c7; }
   .pill.pendp.off { background: transparent; color: #e0a84a; box-shadow: inset 0 0 0 2px #5a3d12; }
+  .pill.laterp { background: #1e40af; color: #dbeafe; }
+  .pill.laterp.off { background: transparent; color: #93c5fd; box-shadow: inset 0 0 0 2px #1e3a8a; }
 
   /* ---------- pendientes ---------- */
   #pend { display: none; position: absolute; left: 0; right: 0; top: 0; bottom: 0; z-index: 3; background: #0e1116;
@@ -278,8 +280,6 @@
   .pi-falta { font-size: 15px; font-weight: 700; color: #9a3412; margin-top: 3px; line-height: 1.3; }
   .pi-ask { font-size: 15px; font-weight: 700; color: #1d4ed8; margin-top: 3px; line-height: 1.3; }
   .pi-done { font-size: 13px; color: #6f6758; margin-top: 3px; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-  .pi.pin { background: #fff4d6; }
-  .pi-pinned { color: #b45309; }
   .pi-text { font-size: 14px; color: #3a342a; margin-top: 3px; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .pi-btns { flex: 0 0 auto; display: flex; flex-direction: column; margin-left: 12px; }
   .pi-btns button { border: 0; border-radius: 8px; height: 42px; min-width: 100px; margin: 3px 0; background: #1f2937; color: #fff; font-size: 16px; font-weight: 800; font-family: inherit; }
@@ -781,8 +781,8 @@
     seen = nextSeen;
     firstLoad = false;
     if (newUrgent) ring(true); else if (newSoft) ring(false);
-    if (newUrgent && tab === 'pend') setTab('board'); // algo urgente: de vuelta a las tarjetas
-    if (tab === 'pend') renderPend(false);
+    if (newUrgent && listTab()) setTab('board'); // algo urgente: de vuelta a las tarjetas
+    if (listTab()) renderPend(false);
     paintMorning();
 
     if (sig() !== signature) rerender();
@@ -1271,12 +1271,17 @@
     var c = '<span class="pill tabbtn' + (tickets.length ? '' : ' ok') + (tab === 'board' ? '' : ' off') + '" data-tab="board">' +
       tickets.length + ' esperando</span>';
     if (urgentCount) c += '<span class="pill urg" data-tab="board">' + urgentCount + ' urgente' + (urgentCount > 1 ? 's' : '') + '</span>';
-    if (pend.length || tab === 'pend') {
+    var nLater = 0, nPend = 0;
+    for (i = 0; i < pend.length; i++) { if (pend[i].pinned) nLater++; else nPend++; }
+    if (nLater || tab === 'later') {
+      c += '<span class="pill tabbtn laterp' + (tab === 'later' ? '' : ' off') + '" data-tab="later">📌 ' + nLater + ' para después</span>';
+    }
+    if (nPend || tab === 'pend') {
       c += '<span class="pill tabbtn pendp' + (tab === 'pend' ? '' : ' off') + '" data-tab="pend">' +
-        pend.length + ' pendiente' + (pend.length === 1 ? '' : 's') + '</span>';
+        nPend + ' pendiente' + (nPend === 1 ? '' : 's') + '</span>';
     }
     if (c !== countsHtml) { countsHtml = c; $('counts').innerHTML = c; }
-    if (tab === 'pend') tickPend();
+    if (listTab()) tickPend();
 
     // Recordatorios mientras haya comandas sin atender.
     var since = Date.now() - lastAlert;
@@ -1294,17 +1299,25 @@
   // cerrar cada turno). Se ven en su propia pestaña, encima de las tarjetas.
   var pend = [], day = 0, tab = 'board', countsHtml = '', pendSig = '', tabTimer = null;
   var pendTouching = false, pendPending = false, hiddenPend = {};
-  // Sección elegida en la barra de arriba ('' = todas). Cada aparato la recuerda.
-  var pendFilter = '';
-  try { pendFilter = window.localStorage.getItem('semaforo-pend-seccion') || ''; } catch (e) {}
+  // Dos listas en el mismo lugar: «Pendientes» (las que detecta Claude) y
+  // «📌 Para después» (las tarjetas que guardaste tú).
+  // Sección elegida en la barra de arriba de cada una ('' = todas). Cada aparato la recuerda.
+  var filters = { pend: '', later: '' };
+  try {
+    filters.pend = window.localStorage.getItem('semaforo-pend-seccion') || '';
+    filters.later = window.localStorage.getItem('semaforo-despues-seccion') || '';
+  } catch (e) {}
   var TAB_BACK_MS = 3 * 60 * 1000; // sin tocar nada, vuelve solo a las tarjetas
+
+  function listTab() { return tab === 'pend' || tab === 'later'; }
+  function inView(p) { return tab === 'later' ? !!p.pinned : !p.pinned; }
 
   function setTab(t) {
     tab = t;
-    $('pend').style.display = t === 'pend' ? 'block' : 'none';
-    $('app').className = t === 'pend' ? 'tab-pend' : '';
+    $('pend').style.display = listTab() ? 'block' : 'none';
+    $('app').className = listTab() ? 'tab-pend' : '';
     clearTimeout(tabTimer);
-    if (t === 'pend') {
+    if (listTab()) {
       renderPend(true);
       $('pend').scrollTop = 0;
       tabTimer = setTimeout(function () { setTab('board'); }, TAB_BACK_MS);
@@ -1330,24 +1343,29 @@
 
   function renderPend(force) {
     // Secciones (proyectos) en el orden en que aparecen: la más reciente primero.
-    var secs = [], byName = {}, i, p;
+    var secs = [], byName = {}, i, p, total = 0, later = tab === 'later';
     for (i = 0; i < pend.length; i++) {
       p = pend[i];
+      if (!inView(p)) continue;
+      total++;
       if (!byName[p.project]) { byName[p.project] = { name: p.project, color: p.color, n: 0 }; secs.push(byName[p.project]); }
       byName[p.project].n++;
     }
-    if (pendFilter && !byName[pendFilter]) pendFilter = ''; // esa sección ya no tiene pendientes
-    var key = JSON.stringify(pend.map(function (q) { return [q.key, q.hash, q.color, q.project, q.title]; })) + '|' + pendFilter;
+    var pendFilter = filters[tab] || '';
+    if (pendFilter && !byName[pendFilter]) pendFilter = filters[tab] = ''; // esa sección ya no tiene nada
+    var key = JSON.stringify(pend.map(function (q) { return [q.key, q.hash, q.color, q.project, q.title]; })) + '|' + tab + '|' + pendFilter;
     if (!force && key === pendSig) { tickPend(); return; }
     if (pendTouching) { pendPending = true; return; }
     pendSig = key;
     var box = $('pend'), keep = box.scrollTop, h, shown = 0;
     var chipsBox = box.querySelector('.p-chips'), keepChips = chipsBox ? chipsBox.scrollLeft : 0;
-    h = '<div class="p-top"><div class="p-head">PENDIENTES · ' + pend.length +
-      '<span>&nbsp;— terminaron con algo sin hacer · toca una para abrirla en el Mac</span>' +
-      '<button type="button" id="p-sum">☀️ Resumen de ayer</button></div>';
+    h = '<div class="p-top"><div class="p-head">' + (later ? '📌 PARA DESPUÉS · ' : 'PENDIENTES · ') + total +
+      (later
+        ? '<span>&nbsp;— las que guardaste tú · salen solas cuando retomas la sesión · toca una para abrirla en el Mac</span>'
+        : '<span>&nbsp;— terminaron con algo sin hacer · toca una para abrirla en el Mac</span>' +
+          '<button type="button" id="p-sum">☀️ Resumen de ayer</button>') + '</div>';
     if (secs.length > 1) {
-      h += '<div class="p-chips"><button type="button" class="pc' + (pendFilter ? '' : ' on') + '" data-pf="">Todas<b>' + pend.length + '</b></button>';
+      h += '<div class="p-chips"><button type="button" class="pc' + (pendFilter ? '' : ' on') + '" data-pf="">Todas<b>' + total + '</b></button>';
       for (i = 0; i < secs.length; i++) {
         h += '<button type="button" class="pc' + (pendFilter === secs[i].name ? ' on' : '') + '" data-pf="' + esc(secs[i].name) + '">' +
           '<i style="background:' + esc(secs[i].color || '#6b7280') + '"></i>' + esc(secs[i].name) + '<b>' + secs[i].n + '</b></button>';
@@ -1355,14 +1373,19 @@
       h += '</div>';
     }
     h += '</div>';
-    if (!pend.length) h += '<div class="p-none">✓ Nada pendiente<div>Ninguna sesión de esta semana quedó a medias</div></div>';
+    if (!total) {
+      h += later
+        ? '<div class="p-none">📌 Nada guardado<div>Toca 📌 en una tarjeta para guardarla aquí sin olvidarla</div></div>'
+        : '<div class="p-none">✓ Nada pendiente<div>Ninguna sesión de esta semana quedó a medias</div></div>';
+    }
     for (i = 0; i < pend.length; i++) {
       p = pend[i];
+      if (!inView(p)) continue;
       if (pendFilter && p.project !== pendFilter) continue;
       shown++;
-      h += '<div class="pi' + (p.pinned ? ' pin' : '') + '" data-pi="' + i + '" style="border-left-color:' + esc(p.color || '#6b7280') + '">' +
+      h += '<div class="pi" data-pi="' + i + '" style="border-left-color:' + esc(p.color || '#6b7280') + '">' +
         '<div class="pi-main">' +
-          '<div class="pi-proj">' + (p.pinned ? '<span class="pi-pinned">📌 Lo guardaste tú</span> · ' : '') + esc(p.project) +
+          '<div class="pi-proj">' + esc(p.project) +
             ' · <span class="pi-age" data-pi="' + i + '">' + esc(ageLong(p.pinned && p.since ? p.since : p.at)) + '</span></div>' +
           '<div class="pi-title">' + esc(p.title || p.project) + '</div>' +
           (p.pinned
@@ -1384,8 +1407,8 @@
   }
 
   function setPendFilter(name) {
-    pendFilter = name;
-    try { window.localStorage.setItem('semaforo-pend-seccion', name); } catch (e) {}
+    filters[tab] = name;
+    try { window.localStorage.setItem(tab === 'later' ? 'semaforo-despues-seccion' : 'semaforo-pend-seccion', name); } catch (e) {}
     renderPend(true);
     $('pend').scrollTop = 0;
   }
@@ -1432,7 +1455,7 @@
     x.send(JSON.stringify({ id: id }));
     tickets = tickets.filter(function (t) { return t.id !== id; });
     rerender();
-    toast('📌 Guardada en Pendientes · sale sola cuando la retomes');
+    toast('📌 Guardada en «Para después» · sale sola cuando la retomes');
   }
 
   $('pend').addEventListener('click', function (e) {
