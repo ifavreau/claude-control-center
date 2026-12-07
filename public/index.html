@@ -127,11 +127,12 @@
   .c-hint { font-size: 12px; color: #8a8170; text-align: center; margin: 0 0 6px; }
   .t-choices + .t-foot { margin-top: 0; }
   .t-foot { display: -webkit-flex; display: flex; border-top: 2px dashed #cbc2ab; margin-top: 8px; }
-  .t-timer { -webkit-flex: 1; flex: 1; font-size: 30px; font-weight: 900; padding: 8px 12px; }
+  .t-timer { -webkit-flex: 1; flex: 1; min-width: 0; font-size: 27px; font-weight: 900; padding: 8px 10px; white-space: nowrap; overflow: hidden; }
   .t-timer.warn { background: #facc15; color: #15130f; }
   .t-timer.late { background: #dc2626; color: #fff; }
   .t-bump { border: 0; background: #1f2937; color: #fff; font-size: 17px; font-weight: 900; padding: 0 18px; letter-spacing: .04em; }
   .t-bump.confirm { background: #16a34a; }
+  .t-later { border: 0; background: transparent; font-size: 20px; width: 42px; padding: 0; opacity: .75; }
 
   /* ---------- todo al día ---------- */
   #empty { display: none; -webkit-flex: 0 0 100%; flex: 0 0 100%; -webkit-align-self: flex-start; align-self: flex-start; text-align: center; margin-top: 12vh; color: #4ade80; }
@@ -277,6 +278,9 @@
   .pi-falta { font-size: 15px; font-weight: 700; color: #9a3412; margin-top: 3px; line-height: 1.3; }
   .pi-ask { font-size: 15px; font-weight: 700; color: #1d4ed8; margin-top: 3px; line-height: 1.3; }
   .pi-done { font-size: 13px; color: #6f6758; margin-top: 3px; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .pi.pin { background: #fff4d6; }
+  .pi-pinned { color: #b45309; }
+  .pi-text { font-size: 14px; color: #3a342a; margin-top: 3px; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .pi-btns { flex: 0 0 auto; display: flex; flex-direction: column; margin-left: 12px; }
   .pi-btns button { border: 0; border-radius: 8px; height: 42px; min-width: 100px; margin: 3px 0; background: #1f2937; color: #fff; font-size: 16px; font-weight: 800; font-family: inherit; }
   .pi-btns button.later { background: #d9d1bd; color: #3a342a; }
@@ -331,6 +335,7 @@
     .t-foot { margin-top: 4px; }
     .t-timer { font-size: 22px; padding: 4px 10px; }
     .t-bump { font-size: 14px; padding: 0 14px; }
+    .t-later { font-size: 16px; width: 34px; }
     .t-choices { padding: 6px 8px 2px; }
     .c-btn { padding: 9px 10px; font-size: 16px; margin-bottom: 6px; }
     #empty { margin-top: 3vh; }
@@ -972,6 +977,7 @@
           choicesHtml(t) +
           '<div class="t-foot">' +
             '<div class="t-timer" data-since="' + t.since + '">--:--</div>' +
+            '<button type="button" class="t-later" data-later="' + esc(t.id) + '" aria-label="Para después">📌</button>' +
             '<button type="button" class="t-bump' + (confirmId === t.id ? ' confirm' : '') + '" data-bump="' + esc(t.id) + '">' +
               (confirmId === t.id ? '¿SEGURO?' : 'LISTO') +
             '</button>' +
@@ -1354,13 +1360,16 @@
       p = pend[i];
       if (pendFilter && p.project !== pendFilter) continue;
       shown++;
-      h += '<div class="pi" data-pi="' + i + '" style="border-left-color:' + esc(p.color || '#6b7280') + '">' +
+      h += '<div class="pi' + (p.pinned ? ' pin' : '') + '" data-pi="' + i + '" style="border-left-color:' + esc(p.color || '#6b7280') + '">' +
         '<div class="pi-main">' +
-          '<div class="pi-proj">' + esc(p.project) + ' · <span class="pi-age" data-pi="' + i + '">' + esc(ageLong(p.at)) + '</span></div>' +
+          '<div class="pi-proj">' + (p.pinned ? '<span class="pi-pinned">📌 Lo guardaste tú</span> · ' : '') + esc(p.project) +
+            ' · <span class="pi-age" data-pi="' + i + '">' + esc(ageLong(p.pinned && p.since ? p.since : p.at)) + '</span></div>' +
           '<div class="pi-title">' + esc(p.title || p.project) + '</div>' +
-          (p.falta ? '<div class="pi-falta">⚠ ' + esc(p.falta) + '</div>' : '') +
-          (p.ask ? '<div class="pi-ask">❓ ' + esc(p.ask) + '</div>' : '') +
-          (p.done ? '<div class="pi-done">' + esc(p.done) + '</div>' : '') +
+          (p.pinned
+            ? '<div class="pi-text">' + (p.ask ? '❓ ' + esc(p.ask) : esc(p.done)) + '</div>'
+            : (p.falta ? '<div class="pi-falta">⚠ ' + esc(p.falta) + '</div>' : '') +
+              (p.ask ? '<div class="pi-ask">❓ ' + esc(p.ask) + '</div>' : '') +
+              (p.done ? '<div class="pi-done">' + esc(p.done) + '</div>' : '')) +
         '</div>' +
         '<div class="pi-btns" data-noopen="1">' +
           '<button type="button" data-pact="done" data-pi="' + i + '">Ya está</button>' +
@@ -1385,7 +1394,7 @@
     var ages = $('pend').querySelectorAll('.pi-age'), i, p;
     for (i = 0; i < ages.length; i++) {
       p = pend[Number(ages[i].getAttribute('data-pi'))];
-      if (p) ages[i].innerHTML = esc(ageLong(p.at));
+      if (p) ages[i].innerHTML = esc(ageLong(p.pinned && p.since ? p.since : p.at));
     }
   }
 
@@ -1406,7 +1415,24 @@
     pend = pend.filter(function (q) { return q.key !== p.key; });
     renderPend(true);
     tick();
-    toast(act === 'done' ? '✓ Quitado de pendientes' : '🌙 Te lo vuelvo a mostrar mañana');
+    toast(act === 'done' ? (p.pinned ? '✓ Listo: ya no está guardada' : '✓ Quitado de pendientes') : '🌙 Te lo vuelvo a mostrar mañana');
+  }
+
+  // 📌 «Para después»: la tarjeta sale de «esperando» y queda en Pendientes hasta que la retomes.
+  function saveForLater(id) {
+    var x = new XMLHttpRequest();
+    openApi(x, 'POST', '/api/later');
+    x.setRequestHeader('Content-Type', 'application/json');
+    x.timeout = 8000;
+    x.onload = function () {
+      if (x.status === 401) { needPin(x); return; }
+      if (x.status !== 200) toast('No se pudo guardar: esa sesión ya siguió trabajando');
+    };
+    x.onerror = x.ontimeout = function () { toast('No se pudo guardar en el Mac'); };
+    x.send(JSON.stringify({ id: id }));
+    tickets = tickets.filter(function (t) { return t.id !== id; });
+    rerender();
+    toast('📌 Guardada en Pendientes · sale sola cuando la retomes');
   }
 
   $('pend').addEventListener('click', function (e) {
@@ -1551,6 +1577,8 @@
     var sd = closest(e.target, 'data-send');
     if (sd) { onSend(sd.getAttribute('data-send')); return; }
     if (closest(e.target, 'data-noopen')) return; // el área de botones no abre la sesión
+    var lt = closest(e.target, 'data-later');
+    if (lt) { saveForLater(lt.getAttribute('data-later')); return; }
     var el = closest(e.target, 'data-bump');
     if (!el) {
       var card = closest(e.target, 'data-open');

@@ -376,6 +376,7 @@ function setWorking(s) {
   s.text = '';
   s.asks = false;
   s.dismissed = false;
+  s.pinned = null; // la retomaste: ya no hace falta el 📌
 }
 
 function setWaiting(s, kind, text, tool, agoMs) {
@@ -383,8 +384,9 @@ function setWaiting(s, kind, text, tool, agoMs) {
     s.ticket = ++db.seq;
     s.since = Date.now() - (agoMs || 0);
     s.dismissed = false;
+    s.pinned = null;
   }
-  if (URGENT[kind]) s.dismissed = false;
+  if (URGENT[kind]) { s.dismissed = false; s.pinned = null; } // vuelve a ser tarjeta
   if (s.state !== kind) s.stateAt = Date.now() - (agoMs || 0);
   s.state = kind;
   s.pendingTool = tool || null;
@@ -960,9 +962,33 @@ function digests(now, colors, markDirty, sections) {
   return out;
 }
 
+// Tarjetas que guardaste con 📌 «Para después»: van primero en Pendientes.
+function pinnedList(now, colors, markDirty, sections) {
+  const out = [];
+  for (const id of Object.keys(db.sessions)) {
+    const s = db.sessions[id];
+    if (!s.pinned || s.state === 'working') continue;
+    const m = db.pend['pin:' + s.id];
+    if (m && m.until && now < m.until) continue; // «Mañana»
+    const section = s.desktopId ? sections.get(s.desktopId) : null;
+    const n = naming(s.project || NO_FOLDER, section, s.desktopTitle || s.title || '');
+    const text = tailOf(s.text || '', 240);
+    const asks = !!(URGENT[s.state] || s.asks);
+    out.push({
+      key: 'pin:' + s.id, local: s.desktopId || null, id: s.id, project: n.label, title: n.sub || '',
+      color: colorFor(n.label, colors, markDirty, n.persist, n.inherit),
+      at: s.pinned.at || now, since: s.since || 0, done: asks ? '' : text, falta: '', ask: asks ? text : '',
+      hash: 'pin', pinned: true,
+    });
+  }
+  out.sort((a, b) => b.at - a.at);
+  return out;
+}
+
 function pendList(now, all) {
   return all.filter((d) => {
     if (!d.pending || d.busy || d.waiting) return false;
+    if (d.id && db.sessions[d.id] && db.sessions[d.id].pinned) return false; // ya está como 📌
     const m = db.pend[d.key];
     if (m && m.done === d.hash) return false;          // «Ya está»
     if (m && m.until && now < m.until) return false;    // «Mañana»
@@ -1050,7 +1076,7 @@ function snapshot() {
   let day = 0;
   try {
     const all = digests(now, colors, markDirty, sections);
-    pend = pendList(now, all);
+    pend = pinnedList(now, colors, markDirty, sections).concat(pendList(now, all));
     const from = summaryStart(now);
     day = all.filter((d) => d.at >= from).length;
   } catch (e) { console.error('Error armando pendientes:', e); }
@@ -1167,7 +1193,9 @@ const server = http.createServer((req, res) => {
         return send(res, 400, 'application/json', JSON.stringify({ ok: false }));
       }
       const now = Date.now();
-      if (b.action === 'done') db.pend[b.key] = { done: String(b.hash || '').slice(0, 20), at: now };
+      const pinned = b.key.indexOf('pin:') === 0 && db.sessions[b.key.slice(4)];
+      if (b.action === 'done' && pinned) { pinned.pinned = null; delete db.pend[b.key]; }
+      else if (b.action === 'done') db.pend[b.key] = { done: String(b.hash || '').slice(0, 20), at: now };
       else {
         const t = new Date(now);
         t.setHours(5, 0, 0, 0);
@@ -1178,6 +1206,24 @@ const server = http.createServer((req, res) => {
       for (const k of Object.keys(db.pend)) if (now - (db.pend[k].at || 0) > 2 * PEND_MS) delete db.pend[k];
       save();
       console.log(new Date().toISOString(), b.action === 'done' ? 'PENDIENTE LISTO ·' : 'PENDIENTE MAÑANA ·', b.key);
+      send(res, 200, 'application/json', JSON.stringify({ ok: true }));
+    });
+  }
+
+  // 📌 «Para después»: la tarjeta sale de «esperando» y queda en Pendientes hasta que la retomes.
+  if (req.method === 'POST' && url === '/api/later') {
+    return readBody(req, (err, body) => {
+      let id = null;
+      try { id = JSON.parse(body).id; } catch (e) { /* ignorar */ }
+      const s = id && db.sessions[id];
+      if (!s || s.state === 'working') return send(res, 409, 'application/json', JSON.stringify({ ok: false }));
+      // Si esperaba tu respuesta desde la pantalla, se suelta: en el Mac queda normal.
+      releaseWait(s, null, 'la guardaste para después');
+      s.dismissed = true;
+      s.pinned = { at: Date.now() };
+      delete db.pend['pin:' + s.id];
+      save();
+      console.log(new Date().toISOString(), 'PARA DESPUÉS ·', s.desktopTitle || s.project);
       send(res, 200, 'application/json', JSON.stringify({ ok: true }));
     });
   }
