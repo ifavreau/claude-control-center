@@ -11,6 +11,8 @@ Si trabajas con muchas sesiones de Claude a la vez, es fácil que una se quede e
 - **Toca la tarjeta** y el Mac abre esa sesión en la app de Claude.
 - **LISTO** descarta una tarjeta a mano; también se va sola cuando le respondes a la sesión.
 - **Recientes**: abajo, una franja con tus sesiones de las últimas 24 h (trabajando, te espera, terminó o en pausa). Toca una y se abre en el Mac.
+- **Pendientes**: una pestaña con las sesiones de la semana que terminaron dejando algo sin hacer (sin commit, sin desplegar, una pregunta sin responder…), según el resumen que Claude escribe al cerrar cada turno. «Ya está» la quita; «Mañana» la esconde hasta el día siguiente.
+- **Resumen de la mañana**: desde las 5 a. m. aparece un aviso; al tocarlo ves, por proyecto, en qué venías trabajando desde ayer y qué quedó pendiente.
 
 ## Requisitos
 

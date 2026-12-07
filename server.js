@@ -48,6 +48,7 @@ let db = { seq: 0, sessions: {} };
 try { db = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')); } catch (e) { /* primer arranque */ }
 db.seq = db.seq || 0;
 db.sessions = db.sessions || {};
+db.pend = db.pend || {}; // pendientes que marcaste «Ya está» o «Mañana»
 
 let saveTimer = null;
 function save() {
@@ -292,7 +293,7 @@ function toDisplay(t) {
     .replace(/```[\w-]*\n?([\s\S]*?)```/g, '$1') // el código se muestra tal cual, sin las comillas
     .replace(/`([^`]*)`/g, '$1')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/^#{1,6}\s*/gm, '')
+    .replace(/^#{1,6}\s+/gm, '') // títulos de Markdown (no «#17»)
     .replace(/^\s*[-*]\s+/gm, '• ')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     .replace(/[ \t]+/g, ' ')
@@ -720,7 +721,10 @@ const RECENT_RESCAN_MS = 10 * 1000;
 let recentCache = { at: 0, list: [] };
 const recentFiles = new Map(); // archivo → { mtime, info }
 
-function desktopRecent() {
+const PEND_MS = 7 * 24 * HOUR; // los pendientes miran una semana atrás
+
+// Sesiones de la app con actividad en los últimos 7 días (sin las archivadas).
+function desktopAll() {
   const now = Date.now();
   if (now - recentCache.at < RECENT_RESCAN_MS) return recentCache.list;
   const list = [];
@@ -733,7 +737,7 @@ function desktopRecent() {
         const file = path.join(org, f);
         let st;
         try { st = fs.statSync(file); } catch (e) { continue; }
-        if (now - st.mtimeMs > RECENT_MS) continue; // sin cambios en 24 h: no es reciente
+        if (now - st.mtimeMs > PEND_MS) continue; // sin cambios en 7 días: ni reciente ni pendiente
         let c = recentFiles.get(file);
         if (!c || c.mtime !== st.mtimeMs) {
           try {
@@ -747,12 +751,17 @@ function desktopRecent() {
           } catch (e) { continue; } // a medio escribir
         }
         const i = c.info;
-        if (!i.archived && i.local && now - i.activity < RECENT_MS) list.push(i);
+        if (!i.archived && i.local && now - i.activity < PEND_MS) list.push(i);
       }
     }
   }
   recentCache = { at: now, list: list };
   return list;
+}
+
+function desktopRecent() {
+  const now = Date.now();
+  return desktopAll().filter((i) => now - i.activity < RECENT_MS);
 }
 
 function recentState(s, now) {
@@ -797,6 +806,206 @@ function recentList(now, colors, markDirty, sections) {
   return out.slice(0, RECENT_MAX).map((r) => { delete r.order; return r; });
 }
 
+// ---------------------------------------------------------------- pendientes y resumen
+// Al cerrar cada turno, Claude escribe un resumen corto (la caja «siguiente paso» de la app):
+// qué quedó hecho y qué no. Aquí se lee ese resumen y se buscan frases que dicen que algo
+// quedó a medias («sin commit», «nada desplegado», «falta…», «not merged»…) o una pregunta
+// sin responder. Todo local: no se le pregunta nada a Claude.
+const PROJECTS_DIR = path.join(HOME, '.claude', 'projects');
+let transcriptIndex = { at: 0, map: new Map() };
+
+// Archivo de historial de una sesión de la app (por sus ids de Claude Code).
+function transcriptFor(cliIds) {
+  const now = Date.now();
+  if (now - transcriptIndex.at > 60 * 1000) {
+    const map = new Map();
+    for (const d of listDirs(PROJECTS_DIR)) {
+      let files = [];
+      try { files = fs.readdirSync(d); } catch (e) { continue; }
+      for (const f of files) if (/\.jsonl$/.test(f)) map.set(f.slice(0, -6), path.join(d, f));
+    }
+    transcriptIndex = { at: now, map: map };
+  }
+  let best = null, bestM = 0;
+  for (const id of cliIds) {
+    const f = transcriptIndex.map.get(id) || (db.sessions[id] && db.sessions[id].transcript);
+    if (!f) continue;
+    try { const m = fs.statSync(f).mtimeMs; if (m > bestM) { best = f; bestM = m; } } catch (e) { /* no existe */ }
+  }
+  return best;
+}
+
+// Último turno de una sesión: el resumen y la pregunta de la caja «siguiente paso»,
+// o (sesiones de terminal, que no tienen esa caja) el final del último mensaje.
+const turnCache = new Map(); // archivo → { mtime, info }
+function lastTurn(file) {
+  let st;
+  try { st = fs.statSync(file); } catch (e) { return null; }
+  const c = turnCache.get(file);
+  if (c && c.mtime === st.mtimeMs) return c.info;
+  const entries = parseLines(readChunk(file, true, 1024 * 1024));
+  let recap = '', ask = '', text = '';
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const e = entries[i];
+    if (isRealUserEntry(e)) break; // solo el último turno
+    if (e.type !== 'assistant' || !e.message || e.isSidechain) continue;
+    const content = e.message.content;
+    if (!text) text = contentText(content);
+    if (!recap && Array.isArray(content)) {
+      for (const b of content) {
+        if (b && b.type === 'tool_use' && /wrap_up$/.test(b.name || '') && b.input && b.input.recap) {
+          recap = String(b.input.recap);
+          ask = b.input.ask ? String(b.input.ask) : '';
+          break;
+        }
+      }
+    }
+  }
+  const info = { recap: recap, ask: ask, text: text, mtime: st.mtimeMs };
+  turnCache.set(file, { mtime: st.mtimeMs, info: info });
+  return info;
+}
+
+const PEND_RE = new RegExp([
+  '\\bfalta(n)?\\b', '\\bpendiente', '\\bborrador',
+  '\\bsin (commit|commitear|mezclar|desplegar|subir|probar|verificar|enviar|compilar|publicar|revisar|confirmar)',
+  '\\bsigue(n)? (sin|esperando|abiert|en borrador|corriendo|apagad)', '\\btodavia no\\b', '\\baun no\\b',
+  '\\bno (se )?(ha|han|he|hemos)? ?(sido )?(enviado|mezclado|desplegado|commiteado|subido|probado|verificado|compilado|publicado)',
+  '\\bnada (mezclado|desplegado|enviado|commiteado|subido|compilado|publicado)',
+  '\\bno se (envio|probo|mezclo|desplego|compilo|subio)', '\\bno (pude )?(probe|probar|verifique)',
+  '\\bnadie (lo |la )?ha visto', '\\bhasta que\\b', '\\bqueda(n)? (para|por)\\b', '\\bespera (la|el|tu|que)\\b',
+  '\\bnot (yet )?(merged|deployed|sent|committed|pushed|built|tested|verified|seen|checked|run|published)',
+  '\\bnothing (has been |was |is )?(sent|merged|deployed|committed|pushed|built|published)',
+  '\\buncommitted\\b', '\\bunverified\\b', '\\buntested\\b', '\\bunchecked\\b', '\\bstill\\b', '\\buntil\\b',
+  '\\bnobody has\\b', '\\bpending\\b', '\\bremain', '\\bleft to\\b', '\\bdraft', '\\bwaiting (for|on)\\b', '\\bneeds? (you|your)\\b',
+].join('|'));
+const NOTHING_RE = /\b(nada pendiente|no queda nada|sin pendientes|nothing (left|pending))\b/;
+
+function plain(t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+
+// Frases que se parecen a un pendiente pero dicen lo contrario («ya no hace falta»,
+// «ya no están en borrador»…): se quitan antes de buscar.
+const NOT_PEND_RE = /\b(ya no |no )?(hace|hara|haga|hacia|hizo) falta\b|\bya no (esta|estan|sigue|siguen|queda|quedan)( en borrador| pendientes?)?\b|\bno longer( a)? (draft|pending|waiting)\b/g;
+function looksPending(sentence) { return PEND_RE.test(plain(sentence).replace(NOT_PEND_RE, ' ')); }
+
+function sentencesOf(t) {
+  return toDisplay(t).replace(/\s+/g, ' ').trim()
+    .split(/(?<=[.!?…])\s+(?=[A-ZÁÉÍÓÚÑ¿¡"«(#0-9•])/)
+    .filter((x) => x.trim());
+}
+
+// { done, falta, ask, pending } a partir del último turno.
+function analyzeTurn(t) {
+  let src = t.recap;
+  if (!src) {
+    // Sin caja «siguiente paso»: el último párrafo del mensaje.
+    const paras = toDisplay(t.text).split(/\n\s*\n/).filter((x) => x.trim());
+    src = paras.length ? paras[paras.length - 1] : '';
+    if (src.length > 600) src = src.slice(-600);
+  }
+  const sents = sentencesOf(src);
+  const falta = [], done = [];
+  if (!NOTHING_RE.test(plain(src))) {
+    for (const x of sents) (looksPending(x) ? falta : done).push(x);
+  } else done.push.apply(done, sents);
+  return {
+    done: short(done.slice(0, 2).join(' ') || (falta.length ? '' : headOf(t.text, 160)), 240),
+    falta: short(falta.join(' '), 260),
+    ask: short(t.ask, 160),
+    pending: falta.length > 0 || !!t.ask,
+  };
+}
+
+// Una ficha por sesión de los últimos 7 días (se recalcula como mucho cada 10 s).
+let digestCache = { at: 0, list: [] };
+function digests(now, colors, markDirty, sections) {
+  if (now - digestCache.at < 10 * 1000) return digestCache.list;
+  const out = [];
+  const seen = new Set();
+  const add = (s, local, cliIds, file, project, title, activity) => {
+    if (!file) return;
+    const t = lastTurn(file);
+    if (!t || (!t.recap && !t.text)) return;
+    const a = analyzeTurn(t);
+    const n = naming(project, local ? sections.get(local) : null, title);
+    const key = local || (s && s.id);
+    out.push({
+      key: key, local: local, id: s ? s.id : null,
+      project: n.label, title: n.sub || '', color: colorFor(n.label, colors, markDirty, n.persist, n.inherit),
+      at: Math.max(activity || 0, t.mtime || 0), done: a.done, falta: a.falta, ask: a.ask, pending: a.pending,
+      // Si el resumen cambia (otro turno), lo que marcaste antes ya no aplica.
+      hash: crypto.createHash('sha1').update(t.recap + '|' + t.ask + '|' + (t.recap ? '' : t.text.slice(-300))).digest('hex').slice(0, 12),
+      busy: false, waiting: false,
+    });
+    const d = out[out.length - 1];
+    if (s) {
+      d.busy = s.state === 'working' && now - (s.lastSeen || 0) < WORKING_VISIBLE_MS;
+      d.waiting = s.state !== 'working' && !s.dismissed; // ya está como tarjeta arriba
+    } else if (now - (t.mtime || 0) < 3 * 60 * 1000) d.busy = true; // quizá sigue trabajando
+  };
+  for (const d of desktopAll()) {
+    let s = null;
+    for (const c of d.cliIds) if (db.sessions[c]) { s = db.sessions[c]; break; }
+    if (s) seen.add(s.id);
+    const project = s && s.project ? s.project : (d.cwd ? findProject(d.cwd) : NO_FOLDER);
+    add(s, d.local, d.cliIds, transcriptFor(d.cliIds), project, d.title || (s && (s.desktopTitle || s.title)) || '', d.activity);
+  }
+  for (const id of Object.keys(db.sessions)) {
+    const s = db.sessions[id];
+    if (seen.has(id) || s.desktopId || now - (s.lastSeen || 0) > PEND_MS) continue;
+    add(s, null, [id], s.transcript, s.project || NO_FOLDER, s.title || '', s.lastSeen);
+  }
+  out.sort((a, b) => b.at - a.at);
+  digestCache = { at: now, list: out };
+  return out;
+}
+
+function pendList(now, all) {
+  return all.filter((d) => {
+    if (!d.pending || d.busy || d.waiting) return false;
+    const m = db.pend[d.key];
+    if (m && m.done === d.hash) return false;          // «Ya está»
+    if (m && m.until && now < m.until) return false;    // «Mañana»
+    return true;
+  }).slice(0, 30).map((d) => ({
+    key: d.key, local: d.local, id: d.id, project: d.project, title: d.title, color: d.color,
+    at: d.at, done: d.done, falta: d.falta, ask: d.ask, hash: d.hash,
+  }));
+}
+
+// Desde las 5 de la mañana de ayer (o de anteayer, si aún no son las 5).
+function summaryStart(now) {
+  const d = new Date(now);
+  d.setHours(5, 0, 0, 0);
+  if (d.getTime() > now) d.setDate(d.getDate() - 1);
+  d.setDate(d.getDate() - 1);
+  return d.getTime();
+}
+
+function summary(now) {
+  const colors = readColors();
+  let dirty = false;
+  const all = digests(now, colors, () => { dirty = true; }, desktopSections());
+  if (dirty) { try { fs.writeFileSync(COLORS_FILE, JSON.stringify(colors, null, 2) + '\n'); } catch (e) { /* ignorar */ } }
+  const from = summaryStart(now);
+  const groups = new Map();
+  let count = 0, pend = 0;
+  for (const d of all) {
+    if (d.at < from) continue;
+    count++;
+    if (d.pending && !d.busy) pend++;
+    if (!groups.has(d.project)) groups.set(d.project, { project: d.project, color: d.color, at: d.at, items: [] });
+    const g = groups.get(d.project);
+    // Si sigue trabajando, su último mensaje está a medias: no se adivina nada de él.
+    if (g.items.length < 4) {
+      g.items.push(d.busy
+        ? { title: d.title, done: '', falta: '', ask: '', busy: true, local: d.local, id: d.id }
+        : { title: d.title, done: d.done, falta: d.falta, ask: d.ask, busy: false, local: d.local, id: d.id });
+    }
+  }
+  return { now: now, from: from, count: count, pend: pend, groups: Array.from(groups.values()).slice(0, 12) };
+}
+
 function snapshot() {
   const now = Date.now();
   const colors = readColors();
@@ -837,6 +1046,14 @@ function snapshot() {
 
   let recent = [];
   try { recent = recentList(now, colors, markDirty, sections); } catch (e) { console.error('Error armando recientes:', e); }
+  let pend = [];
+  let day = 0;
+  try {
+    const all = digests(now, colors, markDirty, sections);
+    pend = pendList(now, all);
+    const from = summaryStart(now);
+    day = all.filter((d) => d.at >= from).length;
+  } catch (e) { console.error('Error armando pendientes:', e); }
 
   if (dirty) {
     try { fs.writeFileSync(COLORS_FILE, JSON.stringify(colors, null, 2) + '\n'); } catch (e) { /* ignorar */ }
@@ -846,7 +1063,7 @@ function snapshot() {
   // Versión de la página: si cambia, el iPad se recarga solo (la app instalada no lo hace sola).
   let v = 0;
   try { v = Math.floor(fs.statSync(INDEX_FILE).mtimeMs); } catch (e) { /* ignorar */ }
-  return { now: now, v: v, tickets: tickets, working: working, recent: recent };
+  return { now: now, v: v, tickets: tickets, working: working, recent: recent, pend: pend, day: day };
 }
 
 // ---------------------------------------------------------------- HTTP
@@ -937,6 +1154,34 @@ const server = http.createServer((req, res) => {
     return send(res, 200, 'application/json; charset=utf-8', JSON.stringify(snapshot()));
   }
 
+  if (req.method === 'GET' && url === '/api/resumen') {
+    return send(res, 200, 'application/json; charset=utf-8', JSON.stringify(summary(Date.now())));
+  }
+
+  // «Ya está» (no mostrar más este pendiente) o «Mañana» (esconderlo hasta mañana a las 5).
+  if (req.method === 'POST' && url === '/api/pend') {
+    return readBody(req, (err, body) => {
+      let b = null;
+      try { b = JSON.parse(body); } catch (e) { /* ignorar */ }
+      if (!b || typeof b.key !== 'string' || b.key.length > 80 || !/^(done|later)$/.test(b.action)) {
+        return send(res, 400, 'application/json', JSON.stringify({ ok: false }));
+      }
+      const now = Date.now();
+      if (b.action === 'done') db.pend[b.key] = { done: String(b.hash || '').slice(0, 20), at: now };
+      else {
+        const t = new Date(now);
+        t.setHours(5, 0, 0, 0);
+        if (t.getTime() <= now) t.setDate(t.getDate() + 1);
+        db.pend[b.key] = { until: t.getTime(), at: now };
+      }
+      // Olvidar marcas de hace más de 2 semanas.
+      for (const k of Object.keys(db.pend)) if (now - (db.pend[k].at || 0) > 2 * PEND_MS) delete db.pend[k];
+      save();
+      console.log(new Date().toISOString(), b.action === 'done' ? 'PENDIENTE LISTO ·' : 'PENDIENTE MAÑANA ·', b.key);
+      send(res, 200, 'application/json', JSON.stringify({ ok: true }));
+    });
+  }
+
   if (req.method === 'POST' && url === '/api/dismiss') {
     return readBody(req, (err, body) => {
       let id = null;
@@ -980,7 +1225,7 @@ const server = http.createServer((req, res) => {
       let local = null;
       try { const b = JSON.parse(body); id = b.id; local = b.local; } catch (e) { /* ignorar */ }
       if (!(id && db.sessions[id]) && typeof local === 'string' && /^local_[0-9a-f-]+$/i.test(local)) {
-        const d = desktopRecent().find((x) => x.local === local);
+        const d = desktopAll().find((x) => x.local === local);
         if (!d) return send(res, 404, 'application/json', JSON.stringify({ ok: false }));
         execFile('/usr/bin/open', ['claude://code/continue?session=' + local + '&source=desktop_action']);
         console.log(new Date().toISOString(), 'ABRIR (reciente) ·', d.title);

@@ -242,6 +242,50 @@
   /* ---------- pantallas bajitas y anchas (p. ej. la pantalla del carro) ---------- */
   /* Si algo no cabe, la pantalla del PIN y la guía se pueden deslizar. */
   #pin, #guide { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+
+  /* ---------- pestañas: esperando / pendientes ---------- */
+  .tabbtn { cursor: pointer; }
+  .pill.tabbtn.off { background: transparent; color: #7c8794; box-shadow: inset 0 0 0 2px #2a2f37; }
+  .pill.pendp { background: #92400e; color: #fef3c7; }
+  .pill.pendp.off { background: transparent; color: #e0a84a; box-shadow: inset 0 0 0 2px #5a3d12; }
+
+  /* ---------- pendientes ---------- */
+  #pend { display: none; position: absolute; left: 0; right: 0; top: 0; bottom: 0; z-index: 3; background: #0e1116;
+    overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 14px 18px; }
+  .p-head { display: flex; align-items: center; font-size: 13px; font-weight: 900; letter-spacing: .08em; color: #7c8794; padding: 0 2px 9px; }
+  .p-head span { flex: 1; min-width: 0; font-weight: 400; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .p-head button { border: 0; border-radius: 9px; height: 36px; padding: 0 14px; margin-left: 10px; background: #2a2f37; color: #fef3c7; font-size: 15px; font-weight: 800; font-family: inherit; white-space: nowrap; }
+  .p-none { text-align: center; color: #4ade80; font-size: 30px; font-weight: 900; margin-top: 9vh; }
+  .p-none div { font-size: 16px; font-weight: 400; color: #7c8794; margin-top: 8px; }
+  .pi { display: flex; align-items: center; background: #f6f1e4; color: #15130f; border-left: 9px solid #6b7280; border-radius: 0 7px 7px 0;
+    margin-bottom: 9px; padding: 9px 10px 9px 13px; cursor: pointer; }
+  .pi.pressed { opacity: .7; }
+  .pi-main { flex: 1; min-width: 0; }
+  .pi-proj { font-size: 12px; font-weight: 900; color: #6f6758; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pi-proj span { text-transform: none; font-weight: 700; letter-spacing: 0; }
+  .pi-title { font-size: 18px; font-weight: 900; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pi-falta { font-size: 15px; font-weight: 700; color: #9a3412; margin-top: 3px; line-height: 1.3; }
+  .pi-ask { font-size: 15px; font-weight: 700; color: #1d4ed8; margin-top: 3px; line-height: 1.3; }
+  .pi-done { font-size: 13px; color: #6f6758; margin-top: 3px; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .pi-btns { flex: 0 0 auto; display: flex; flex-direction: column; margin-left: 12px; }
+  .pi-btns button { border: 0; border-radius: 8px; height: 42px; min-width: 100px; margin: 3px 0; background: #1f2937; color: #fff; font-size: 16px; font-weight: 800; font-family: inherit; }
+  .pi-btns button.later { background: #d9d1bd; color: #3a342a; }
+
+  /* ---------- resumen de la mañana ---------- */
+  #morning { display: none; border: 0; width: 100%; padding: 9px; background: #92400e; color: #fff7e0; font-size: 17px; font-weight: 800; font-family: inherit; }
+  #resumen { display: none; position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 40; background: rgba(5,7,10,.95); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  #resumen .s-box { width: 760px; max-width: 94%; margin: 28px auto; background: #15181d; border-radius: 18px; padding: 22px 24px; }
+  .s-h { font-size: 26px; font-weight: 900; color: #e8eaed; }
+  .s-s { font-size: 15px; color: #9aa3ad; margin-top: 3px; }
+  .s-g { border-left: 6px solid #6b7280; padding: 3px 0 3px 12px; margin-top: 16px; }
+  .s-proj { font-size: 13px; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; color: #9aa3ad; }
+  .s-it { font-size: 17px; color: #d4d8de; margin-top: 5px; line-height: 1.35; }
+  .s-it b { color: #fff; font-weight: 800; }
+  .s-falta { color: #fbbf24; } .s-ask { color: #93c5fd; } .s-ok { color: #4ade80; font-weight: 800; }
+  .s-btns { display: flex; margin-top: 22px; }
+  .s-btns button { flex: 1; height: 54px; border: 0; border-radius: 12px; margin-left: 10px; background: #2a2f37; color: #fff; font-size: 18px; font-weight: 800; font-family: inherit; }
+  .s-btns button:first-child { margin-left: 0; }
+  .s-btns button.primary { background: #2563eb; }
   @media (max-height: 560px) {
     /* PIN: teclado en 2 filas de 6, que cabe en pantallas anchas y bajitas */
     #pin { padding-top: 10px; }
@@ -298,6 +342,21 @@
     #guide ol { margin-top: 12px; }
     #guide .g-close { height: 44px; margin-top: 10px; }
   }
+  @media (max-height: 560px) {
+    #app.tab-pend #working { display: none; } /* pantallas bajitas: más espacio para la lista */
+    #pend { padding: 6px 10px 10px; }
+    .p-head { padding-bottom: 5px; }
+    .p-head button { height: 30px; font-size: 13px; }
+    .pi { padding: 6px 8px 6px 10px; margin-bottom: 6px; }
+    .pi-title { font-size: 16px; }
+    .pi-falta, .pi-ask { font-size: 14px; }
+    .pi-done { display: none; }
+    .pi-btns button { height: 34px; min-width: 88px; font-size: 14px; margin: 2px 0; }
+    #morning { padding: 6px; font-size: 15px; }
+    #resumen .s-box { margin: 8px auto; padding: 14px 16px; }
+    .s-h { font-size: 20px; } .s-it { font-size: 15px; } .s-g { margin-top: 10px; }
+    .s-btns { margin-top: 14px; } .s-btns button { height: 44px; font-size: 16px; }
+  }
   /* Muy bajitas: aún más compacto */
   @media (max-height: 380px) {
     #pin .p-s { display: none; }
@@ -319,10 +378,12 @@
     <div id="clock">--:--</div>
   </div>
   <button id="unlock" type="button">🔔 Toca aquí para activar el sonido</button>
+  <button id="morning" type="button">☀️ Resumen de ayer · toca para verlo</button>
   <div id="board-wrap">
     <div id="board"></div>
     <button id="edge-l" class="edge" type="button"></button>
     <button id="edge-r" class="edge" type="button"></button>
+    <div id="pend"></div>
   </div>
   <div id="working"></div>
 </div>
@@ -356,6 +417,15 @@
     <div class="g-note">La app instalada te pedirá el PIN una vez.</div>
     <button type="button" class="g-close" id="g-close">Entendido</button>
     <div class="credit">© 2026 Ivan Favreau · BuroFavro</div>
+  </div>
+</div>
+<div id="resumen">
+  <div class="s-box">
+    <div id="s-body"></div>
+    <div class="s-btns">
+      <button type="button" id="s-pend">Ver pendientes</button>
+      <button type="button" id="s-ok" class="primary">Entendido</button>
+    </div>
   </div>
 </div>
 <div id="toast"></div>
@@ -400,6 +470,7 @@
   var sending = {};        // id → true mientras se envía la respuesta
   var muted = false;
   var unlocked = false;
+  var soundWasLost = false;
   var sounds = null;
 
   function $(id) { return document.getElementById(id); }
@@ -551,25 +622,44 @@
     return { urgent: urgent, soft: soft };
   }
 
+  // Si iOS se niega a reproducir (recarga, otra app tomó el audio, mucho rato quieto…),
+  // no fallar en silencio: volver a mostrar el aviso para reactivarlo con un toque.
   function safePlay(a) {
     try {
+      a.muted = false;
       a.currentTime = 0;
       var p = a.play();
-      if (p && p['catch']) p['catch'](function () {});
+      if (p && p['catch']) p['catch'](function (err) {
+        if (err && err.name === 'NotAllowedError') soundLost();
+      });
+    } catch (e) {}
+  }
+
+  function soundLost() {
+    if (!unlocked) return;
+    unlocked = false;
+    soundWasLost = true;
+    paintSound();
+  }
+
+  // Arma un sonido sin que se oiga (iOS lo deja reproducir luego sin toque).
+  function arm(a) {
+    try {
+      a.muted = true;
+      var p = a.play();
+      var stop = function () { try { a.pause(); a.currentTime = 0; a.muted = false; } catch (e) {} };
+      if (p && p.then) p.then(stop, stop); else setTimeout(stop, 60);
     } catch (e) {}
   }
 
   function unlockSound() {
     if (!sounds) sounds = buildSounds();
-    // iOS solo deja reproducir después de un toque: "despertamos" ambos sonidos.
+    // iOS solo deja reproducir después de un toque: armamos ambos sonidos y
+    // el suave suena para confirmar que ya funciona.
+    arm(sounds.urgent);
     safePlay(sounds.soft);
-    try {
-      var p = sounds.urgent.play();
-      if (p && p['catch']) p['catch'](function () {});
-      sounds.urgent.pause();
-      sounds.urgent.currentTime = 0;
-    } catch (e) {}
     unlocked = true;
+    soundWasLost = false;
     muted = false;
     saveMuted();
     paintSound();
@@ -581,6 +671,9 @@
 
   function paintSound() {
     $('sound').innerHTML = unlocked && !muted ? '🔔' : '🔇';
+    $('unlock').innerHTML = soundWasLost
+      ? '🔔 El iPad apagó el sonido · toca la pantalla para reactivarlo'
+      : '🔔 Toca aquí para activar el sonido';
     $('unlock').style.display = unlocked || muted ? 'none' : 'block';
   }
 
@@ -600,6 +693,14 @@
   }
 
   $('unlock').addEventListener('click', unlockSound, false);
+  // Cualquier toque en la pantalla reactiva el sonido si estaba apagado (salvo que lo silenciaras).
+  function wakeSound(e) {
+    var id = e.target && e.target.id;
+    if (id === 'sound' || id === 'unlock') return; // esos botones tienen su propia lógica
+    if (!unlocked && !muted && !pinNeeded) unlockSound();
+  }
+  document.addEventListener('touchend', wakeSound, true);
+  document.addEventListener('click', wakeSound, true);
   $('sound').addEventListener('click', function () {
     if (!unlocked) { unlockSound(); return; }
     muted = !muted;
@@ -648,6 +749,9 @@
     tickets = d.tickets || [];
     working = d.working || [];
     recent = d.recent || [];
+    var nowMs = Date.now();
+    pend = (d.pend || []).filter(function (p) { return !(hiddenPend[p.key] && nowMs - hiddenPend[p.key] < 20000); });
+    day = d.day || 0;
     var newUrgent = false, newSoft = false, i, t, key, nextSeen = {};
     for (i = 0; i < tickets.length; i++) {
       t = tickets[i];
@@ -660,6 +764,9 @@
     seen = nextSeen;
     firstLoad = false;
     if (newUrgent) ring(true); else if (newSoft) ring(false);
+    if (newUrgent && tab === 'pend') setTab('board'); // algo urgente: de vuelta a las tarjetas
+    if (tab === 'pend') renderPend(false);
+    paintMorning();
 
     if (sig() !== signature) rerender();
     else tick();
@@ -1142,13 +1249,16 @@
       if (URGENT[tickets[i].kind]) urgentCount++;
       if (now - tickets[i].since >= LATE_MS) lateCount++;
     }
-    var c;
-    if (!tickets.length) c = '<span class="pill ok">0 esperando</span>';
-    else {
-      c = '<span class="pill">' + tickets.length + ' esperando</span>';
-      if (urgentCount) c += '<span class="pill urg">' + urgentCount + ' urgente' + (urgentCount > 1 ? 's' : '') + '</span>';
+    // Los contadores son también las pestañas: tarjetas que esperan / pendientes.
+    var c = '<span class="pill tabbtn' + (tickets.length ? '' : ' ok') + (tab === 'board' ? '' : ' off') + '" data-tab="board">' +
+      tickets.length + ' esperando</span>';
+    if (urgentCount) c += '<span class="pill urg" data-tab="board">' + urgentCount + ' urgente' + (urgentCount > 1 ? 's' : '') + '</span>';
+    if (pend.length || tab === 'pend') {
+      c += '<span class="pill tabbtn pendp' + (tab === 'pend' ? '' : ' off') + '" data-tab="pend">' +
+        pend.length + ' pendiente' + (pend.length === 1 ? '' : 's') + '</span>';
     }
-    $('counts').innerHTML = c;
+    if (c !== countsHtml) { countsHtml = c; $('counts').innerHTML = c; }
+    if (tab === 'pend') tickPend();
 
     // Recordatorios mientras haya comandas sin atender.
     var since = Date.now() - lastAlert;
@@ -1160,6 +1270,190 @@
     $('conn').className = off ? 'off' : '';
     if (off) $('offline-s').innerHTML = 'Última señal hace ' + fmt(Date.now() - lastOk) + '. Revisa que el Mac esté encendido y en el mismo Wi-Fi.';
   }
+
+  // ------------------------------------------------------------ pendientes
+  // Sesiones que terminaron dejando algo sin hacer (según el resumen que Claude escribe al
+  // cerrar cada turno). Se ven en su propia pestaña, encima de las tarjetas.
+  var pend = [], day = 0, tab = 'board', countsHtml = '', pendSig = '', tabTimer = null;
+  var pendTouching = false, pendPending = false, hiddenPend = {};
+  var TAB_BACK_MS = 3 * 60 * 1000; // sin tocar nada, vuelve solo a las tarjetas
+
+  function setTab(t) {
+    tab = t;
+    $('pend').style.display = t === 'pend' ? 'block' : 'none';
+    $('app').className = t === 'pend' ? 'tab-pend' : '';
+    clearTimeout(tabTimer);
+    if (t === 'pend') {
+      renderPend(true);
+      $('pend').scrollTop = 0;
+      tabTimer = setTimeout(function () { setTab('board'); }, TAB_BACK_MS);
+    }
+    tick();
+  }
+
+  $('counts').addEventListener('click', function (e) {
+    var el = e.target;
+    while (el && el !== this && !(el.getAttribute && el.getAttribute('data-tab'))) el = el.parentNode;
+    if (el && el !== this) setTab(el.getAttribute('data-tab'));
+  }, false);
+
+  function ageLong(at) {
+    var m = Math.floor((serverNow() - at) / 60000);
+    if (m < 1) return 'ahora';
+    if (m < 60) return 'hace ' + m + ' min';
+    var h = Math.floor(m / 60);
+    if (h < 24) return 'hace ' + h + ' h';
+    var dd = Math.floor(h / 24);
+    return dd === 1 ? 'ayer' : 'hace ' + dd + ' días';
+  }
+
+  function renderPend(force) {
+    var key = JSON.stringify(pend.map(function (p) { return [p.key, p.hash, p.color, p.project, p.title]; }));
+    if (!force && key === pendSig) { tickPend(); return; }
+    if (pendTouching) { pendPending = true; return; }
+    pendSig = key;
+    var box = $('pend'), keep = box.scrollTop, h, i, p;
+    h = '<div class="p-head">PENDIENTES · ' + pend.length +
+      '<span>&nbsp;— terminaron con algo sin hacer · toca una para abrirla en el Mac</span>' +
+      '<button type="button" id="p-sum">☀️ Resumen de ayer</button></div>';
+    if (!pend.length) h += '<div class="p-none">✓ Nada pendiente<div>Ninguna sesión de esta semana quedó a medias</div></div>';
+    for (i = 0; i < pend.length; i++) {
+      p = pend[i];
+      h += '<div class="pi" data-pi="' + i + '" style="border-left-color:' + esc(p.color || '#6b7280') + '">' +
+        '<div class="pi-main">' +
+          '<div class="pi-proj">' + esc(p.project) + ' · <span class="pi-age" data-pi="' + i + '">' + esc(ageLong(p.at)) + '</span></div>' +
+          '<div class="pi-title">' + esc(p.title || p.project) + '</div>' +
+          (p.falta ? '<div class="pi-falta">⚠ ' + esc(p.falta) + '</div>' : '') +
+          (p.ask ? '<div class="pi-ask">❓ ' + esc(p.ask) + '</div>' : '') +
+          (p.done ? '<div class="pi-done">' + esc(p.done) + '</div>' : '') +
+        '</div>' +
+        '<div class="pi-btns" data-noopen="1">' +
+          '<button type="button" data-pact="done" data-pi="' + i + '">Ya está</button>' +
+          '<button type="button" class="later" data-pact="later" data-pi="' + i + '">Mañana</button>' +
+        '</div>' +
+      '</div>';
+    }
+    box.innerHTML = h;
+    box.scrollTop = keep;
+  }
+
+  function tickPend() {
+    var ages = $('pend').querySelectorAll('.pi-age'), i, p;
+    for (i = 0; i < ages.length; i++) {
+      p = pend[Number(ages[i].getAttribute('data-pi'))];
+      if (p) ages[i].innerHTML = esc(ageLong(p.at));
+    }
+  }
+
+  function pendAction(p, act) {
+    if (!p) return;
+    var x = new XMLHttpRequest();
+    openApi(x, 'POST', '/api/pend');
+    x.setRequestHeader('Content-Type', 'application/json');
+    x.timeout = 8000;
+    x.onload = function () {
+      if (x.status === 401) { needPin(x); return; }
+      if (x.status !== 200) toast('No se pudo guardar en el Mac');
+    };
+    x.onerror = x.ontimeout = function () { toast('No se pudo guardar en el Mac'); };
+    x.send(JSON.stringify({ key: p.key, action: act, hash: p.hash }));
+    // Se quita de la lista enseguida, sin esperar la próxima actualización.
+    hiddenPend[p.key] = Date.now();
+    pend = pend.filter(function (q) { return q.key !== p.key; });
+    renderPend(true);
+    tick();
+    toast(act === 'done' ? '✓ Quitado de pendientes' : '🌙 Te lo vuelvo a mostrar mañana');
+  }
+
+  $('pend').addEventListener('click', function (e) {
+    clearTimeout(tabTimer);
+    tabTimer = setTimeout(function () { setTab('board'); }, TAB_BACK_MS);
+    var el = e.target;
+    if (el.id === 'p-sum') { openSummary(); return; }
+    var act = el.getAttribute && el.getAttribute('data-pact');
+    if (act) { pendAction(pend[Number(el.getAttribute('data-pi'))], act); return; }
+    while (el && el !== this) {
+      if (el.getAttribute && el.getAttribute('data-noopen')) return; // entre los botones
+      if (el.getAttribute && el.getAttribute('data-pi') && /\bpi\b/.test(el.className)) break;
+      el = el.parentNode;
+    }
+    if (!el || el === this) return;
+    var p = pend[Number(el.getAttribute('data-pi'))];
+    if (p && (p.local || p.id)) openSession(el, p.local ? { local: p.local } : { id: p.id });
+  }, false);
+
+  $('pend').addEventListener('touchstart', function () { pendTouching = true; }, { passive: true });
+  function pendTouchEnd() {
+    pendTouching = false;
+    setTimeout(function () { if (pendPending && !pendTouching) { pendPending = false; renderPend(true); } }, 900);
+  }
+  $('pend').addEventListener('touchend', pendTouchEnd, false);
+  $('pend').addEventListener('touchcancel', pendTouchEnd, false);
+
+  // ------------------------------------------------------------ resumen de la mañana
+  // Desde las 5 a. m. aparece un aviso; al tocarlo, un resumen por proyecto de lo que
+  // vienes haciendo desde ayer. Se muestra una vez al día (cada aparato lo recuerda).
+  function dayKey() {
+    var d = new Date();
+    if (d.getHours() < 5) d.setDate(d.getDate() - 1);
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  }
+  function morningSeen() {
+    try { return window.localStorage.getItem('semaforo-resumen') === dayKey(); } catch (e) { return false; }
+  }
+  function paintMorning() {
+    $('morning').style.display = day > 0 && !morningSeen() && !pinNeeded ? 'block' : 'none';
+  }
+  function closeSummary() {
+    try { window.localStorage.setItem('semaforo-resumen', dayKey()); } catch (e) {}
+    $('resumen').style.display = 'none';
+    paintMorning();
+  }
+
+  function greeting() {
+    var h = new Date().getHours();
+    return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
+  }
+
+  function renderSummary(d) {
+    var h = '<div class="s-h">☀️ ' + greeting() + ' · en esto venías trabajando</div>' +
+      '<div class="s-s">Desde ayer a las 5 a. m.: ' + d.count + (d.count === 1 ? ' sesión' : ' sesiones') + ' · ' +
+      (d.pend ? d.pend + ' con algo pendiente' : 'nada pendiente') + '</div>', i, j, g, it;
+    if (!d.groups.length) h += '<div class="s-it" style="margin-top:16px">No hubo actividad desde ayer.</div>';
+    for (i = 0; i < d.groups.length; i++) {
+      g = d.groups[i];
+      h += '<div class="s-g" style="border-left-color:' + esc(g.color || '#6b7280') + '"><div class="s-proj">' + esc(g.project) + '</div>';
+      for (j = 0; j < g.items.length; j++) {
+        it = g.items[j];
+        h += '<div class="s-it"><b>' + esc(it.title || g.project) + '.</b> ' + esc(it.done) +
+          (it.falta ? ' <span class="s-falta">⚠ ' + esc(it.falta) + '</span>' : '') +
+          (it.ask ? ' <span class="s-ask">❓ ' + esc(it.ask) + '</span>' : '') +
+          (it.busy ? ' <span class="s-ask">⏳ trabajando ahora</span>' : !it.falta && !it.ask ? ' <span class="s-ok">✓</span>' : '') + '</div>';
+      }
+      h += '</div>';
+    }
+    $('s-body').innerHTML = h;
+  }
+
+  function openSummary() {
+    $('s-body').innerHTML = '<div class="s-h">☀️ ' + greeting() + '</div><div class="s-s">Leyendo lo que vienes haciendo…</div>';
+    $('resumen').style.display = 'block';
+    $('resumen').scrollTop = 0;
+    var x = new XMLHttpRequest();
+    openApi(x, 'GET', '/api/resumen?t=' + Date.now());
+    x.timeout = 10000;
+    x.onload = function () {
+      if (x.status === 401) { $('resumen').style.display = 'none'; needPin(x); return; }
+      try { renderSummary(JSON.parse(x.responseText)); }
+      catch (e) { $('s-body').innerHTML = '<div class="s-h">No se pudo leer el resumen</div>'; }
+    };
+    x.onerror = x.ontimeout = function () { $('s-body').innerHTML = '<div class="s-h">Sin conexión con el Mac</div>'; };
+    x.send();
+  }
+
+  $('morning').addEventListener('click', openSummary, false);
+  $('s-ok').addEventListener('click', closeSummary, false);
+  $('s-pend').addEventListener('click', function () { closeSummary(); setTab('pend'); }, false);
 
   // ------------------------------------------------------------ botón LISTO
 
