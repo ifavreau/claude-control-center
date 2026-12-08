@@ -158,6 +158,14 @@ function findProject(cwd) {
 
 let desktopIndex = new Map(); // id de Claude Code → archivo local_*.json de la app
 let lastDesktopScan = 0;
+// Sesiones que nacieron de otra (forks y sesiones lanzadas desde otra sesión):
+// id de la hija → id de la madre. Sirve para que hereden la sección de la madre.
+const parentOf = new Map();
+
+function noteParent(d) {
+  const p = (d.spawnedFrom && d.spawnedFrom.sessionId) || d.forkedFromSessionId;
+  if (d.sessionId && p && p !== d.sessionId) parentOf.set(d.sessionId, p);
+}
 
 function listDirs(dir) {
   try { return fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => path.join(dir, d.name)); }
@@ -176,6 +184,7 @@ function scanDesktop() {
         const file = path.join(org, f);
         try {
           const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+          noteParent(d);
           if (d.cliSessionId) idx.set(d.cliSessionId, file);
           if (d.lastAssistantCliSessionId && !idx.has(d.lastAssistantCliSessionId)) idx.set(d.lastAssistantCliSessionId, file);
         } catch (e) { /* archivo a medio escribir */ }
@@ -211,7 +220,22 @@ function refreshDesktop(s, force) {
 const DESKTOP_CONFIG = path.join(HOME, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json');
 let groupCache = { mtime: 0, map: new Map() };
 
+// Una sesión sin sección propia usa la de su madre (o abuela…), si la tiene.
 function desktopSections() {
+  const map = groupMap();
+  return {
+    get(id) {
+      for (let i = 0; id && i < 6; i++) {
+        const name = map.get(id);
+        if (name) return name;
+        id = parentOf.get(id);
+      }
+      return undefined;
+    },
+  };
+}
+
+function groupMap() {
   let st;
   try { st = fs.statSync(DESKTOP_CONFIG); } catch (e) { return groupCache.map; }
   if (st.mtimeMs === groupCache.mtime) return groupCache.map;
@@ -744,6 +768,7 @@ function desktopAll() {
         if (!c || c.mtime !== st.mtimeMs) {
           try {
             const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+            noteParent(d);
             c = { mtime: st.mtimeMs, info: {
               local: d.sessionId, cliIds: [d.cliSessionId, d.lastAssistantCliSessionId].filter(Boolean),
               title: d.title || '', cwd: d.cwd || d.originCwd || '', activity: Number(d.lastActivityAt) || 0,
@@ -1333,6 +1358,7 @@ for (const s of Object.values(db.sessions)) {
 }
 save();
 
+scanDesktop(); // conoce desde el arranque qué sesión nació de cuál (para las secciones)
 server.listen(PORT, '0.0.0.0', () => {
   console.log(new Date().toISOString(), 'Claude Semáforo escuchando en http://' + os.hostname() + ':' + PORT);
 });
