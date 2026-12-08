@@ -295,6 +295,9 @@
   .s-proj { font-size: 13px; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; color: #9aa3ad; }
   .s-it { font-size: 17px; color: #d4d8de; margin-top: 5px; line-height: 1.35; }
   .s-it b { color: #fff; font-weight: 800; }
+  .s-it.go { cursor: pointer; border-radius: 10px; padding: 6px 30px 6px 10px; margin: 3px 0 0 -10px; position: relative; }
+  .s-it.go.pressed { background: #2a2f37; }
+  .s-go { position: absolute; right: 8px; top: 6px; color: #6b7280; font-weight: 800; }
   .s-falta { color: #fbbf24; } .s-ask { color: #93c5fd; } .s-ok { color: #4ade80; font-weight: 800; }
   .s-btns { display: flex; margin-top: 22px; }
   .s-btns button { flex: 1; height: 54px; border: 0; border-radius: 12px; margin-left: 10px; background: #2a2f37; color: #fff; font-size: 18px; font-weight: 800; font-family: inherit; }
@@ -1511,20 +1514,27 @@
     return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
   }
 
+  var sumItems = []; // sesiones del resumen, en el orden de data-si
+
   function renderSummary(d) {
     var h = '<div class="s-h">☀️ ' + greeting() + ' · en esto venías trabajando</div>' +
       '<div class="s-s">Desde ayer a las 5 a. m.: ' + d.count + (d.count === 1 ? ' sesión' : ' sesiones') + ' · ' +
-      (d.pend ? d.pend + ' con algo pendiente' : 'nada pendiente') + '</div>', i, j, g, it;
+      (d.pend ? d.pend + ' con algo pendiente' : 'nada pendiente') +
+      (d.groups.length ? ' · toca una para abrirla en el Mac' : '') + '</div>', i, j, g, it;
+    sumItems = [];
     if (!d.groups.length) h += '<div class="s-it" style="margin-top:16px">No hubo actividad desde ayer.</div>';
     for (i = 0; i < d.groups.length; i++) {
       g = d.groups[i];
       h += '<div class="s-g" style="border-left-color:' + esc(g.color || '#6b7280') + '"><div class="s-proj">' + esc(g.project) + '</div>';
       for (j = 0; j < g.items.length; j++) {
         it = g.items[j];
-        h += '<div class="s-it"><b>' + esc(it.title || g.project) + '.</b> ' + esc(it.done) +
+        var go = it.local || it.id;
+        if (go) sumItems.push(it);
+        h += '<div class="s-it' + (go ? ' go" data-si="' + (sumItems.length - 1) : '') + '"><b>' + esc(it.title || g.project) + '.</b> ' + esc(it.done) +
           (it.falta ? ' <span class="s-falta">⚠ ' + esc(it.falta) + '</span>' : '') +
           (it.ask ? ' <span class="s-ask">❓ ' + esc(it.ask) + '</span>' : '') +
-          (it.busy ? ' <span class="s-ask">⏳ trabajando ahora</span>' : !it.falta && !it.ask ? ' <span class="s-ok">✓</span>' : '') + '</div>';
+          (it.busy ? ' <span class="s-ask">⏳ trabajando ahora</span>' : !it.falta && !it.ask ? ' <span class="s-ok">✓</span>' : '') +
+          (go ? '<span class="s-go">↗</span>' : '') + '</div>';
       }
       h += '</div>';
     }
@@ -1546,6 +1556,15 @@
     x.onerror = x.ontimeout = function () { $('s-body').innerHTML = '<div class="s-h">Sin conexión con el Mac</div>'; };
     x.send();
   }
+
+  // Tocar una sesión del resumen la abre en el Mac (el resumen queda abierto).
+  $('s-body').addEventListener('click', function (e) {
+    var el = e.target;
+    while (el && el !== this && !(el.getAttribute && el.getAttribute('data-si'))) el = el.parentNode;
+    if (!el || el === this) return;
+    var it = sumItems[Number(el.getAttribute('data-si'))];
+    if (it) openSession(el, it.local ? { local: it.local } : { id: it.id });
+  }, false);
 
   $('morning').addEventListener('click', openSummary, false);
   $('s-ok').addEventListener('click', closeSummary, false);

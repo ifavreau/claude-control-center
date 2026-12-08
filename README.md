@@ -13,7 +13,7 @@ Si trabajas con muchas sesiones de Claude a la vez, es fácil que una se quede e
 - **📌 Para después**: saca la tarjeta de «esperando» sin olvidarla: deja de sonar y queda en su propia pestaña, «📌 Para después» (aparte de Pendientes), hasta que retomes esa sesión o toques «Ya está».
 - **Recientes**: abajo, una franja con tus sesiones de las últimas 24 h (trabajando, te espera, terminó o en pausa). Toca una y se abre en el Mac.
 - **Pendientes**: una pestaña con las sesiones de la semana que terminaron dejando algo sin hacer (sin commit, sin desplegar, una pregunta sin responder…), según el resumen que Claude escribe al cerrar cada turno. «Ya está» la quita; «Mañana» la esconde hasta el día siguiente.
-- **Resumen de la mañana**: desde las 5 a. m. aparece un aviso; al tocarlo ves, por proyecto, en qué venías trabajando desde ayer y qué quedó pendiente.
+- **Resumen de la mañana**: desde las 5 a. m. aparece un aviso; al tocarlo ves, por proyecto, en qué venías trabajando desde ayer y qué quedó pendiente. Toca una sesión y se abre en el Mac.
 
 ## Requisitos
 
