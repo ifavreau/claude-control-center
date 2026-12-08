@@ -29,6 +29,7 @@ const DESKTOP_RESCAN_MS = 30 * 1000;
 const HOUR = 3600 * 1000;
 const KEEP_WAITING_MS = 7 * 24 * HOUR;  // una comanda olvidada se borra sola a los 7 días
 const KEEP_WORKING_MS = 24 * HOUR;      // sesión trabajando sin señales en 24 h → se olvida
+const KEEP_PINNED_MS = 30 * 24 * HOUR;  // una guardada con 📌 aguanta un mes sin tocarla
 const WORKING_VISIBLE_MS = 2 * HOUR;    // solo se muestran como "trabajando" si hubo actividad en 2 h
 const MAX_BODY = 50 * 1024 * 1024;
 const NO_FOLDER = 'Sin carpeta';
@@ -424,7 +425,20 @@ function onEvent(ev, agoMs) {
   if (!id || !name) return;
 
   if (name === 'SessionEnd') {
-    if (db.sessions[id]) { releaseWait(db.sessions[id], null, 'la sesión terminó'); delete db.sessions[id]; save(); }
+    const s = db.sessions[id];
+    if (!s) return;
+    releaseWait(s, null, 'la sesión terminó');
+    // La app de Claude "pausa" las sesiones quietas (cierra su proceso) y eso también
+    // llega como SessionEnd, aunque la sesión sigue ahí. Si la guardaste con 📌 o todavía
+    // te espera, la tarjeta se queda; solo se borra si ya no había nada pendiente o si la
+    // cerraste de verdad (/clear, cerrar sesión).
+    const reallyGone = ev.reason === 'clear' || ev.reason === 'logout';
+    if (!reallyGone && (s.pinned || (s.state !== 'working' && !s.dismissed))) {
+      console.log(new Date().toISOString(), 'SESIÓN PAUSADA · la tarjeta se queda ·', s.desktopTitle || s.title || s.project);
+    } else {
+      delete db.sessions[id];
+    }
+    save();
     return;
   }
 
@@ -1069,7 +1083,7 @@ function snapshot() {
   for (const id of Object.keys(db.sessions)) {
     const s = db.sessions[id];
     const age = now - (s.lastSeen || 0);
-    if (age > (s.state === 'working' ? KEEP_WORKING_MS : KEEP_WAITING_MS)) {
+    if (age > (s.state === 'working' ? KEEP_WORKING_MS : s.pinned ? KEEP_PINNED_MS : KEEP_WAITING_MS)) {
       delete db.sessions[id];
       save();
       continue;
@@ -1177,7 +1191,7 @@ function parseEvent(body, head) {
   };
   return {
     session_id: pick('session_id'), hook_event_name: pick('hook_event_name'),
-    tool_name: pick('tool_name'), cwd: pick('cwd'), transcript_path: pick('transcript_path'),
+    tool_name: pick('tool_name'), cwd: pick('cwd'), transcript_path: pick('transcript_path'), reason: pick('reason'),
   };
 }
 
