@@ -288,7 +288,9 @@
   /* ---------- resumen de la mañana ---------- */
   #morning { display: none; border: 0; width: 100%; padding: 9px; background: #92400e; color: #fff7e0; font-size: 17px; font-weight: 800; font-family: inherit; }
   #resumen { display: none; position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 40; background: rgba(5,7,10,.95); overflow-y: auto; -webkit-overflow-scrolling: touch; }
-  #resumen .s-box { width: 1100px; max-width: 96%; margin: 24px auto; background: #15181d; border-radius: 18px; padding: 22px 24px; }
+  #resumen .s-box { width: 1100px; max-width: 96%; margin: 4px auto 24px; background: #15181d; border-radius: 18px; padding: 22px 24px; }
+  .s-bar { position: -webkit-sticky; position: sticky; top: 0; z-index: 1; width: 1100px; max-width: 96%; margin: 0 auto; padding: 10px 0 8px; background: rgba(5,7,10,.97); }
+  #s-back { height: 46px; padding: 0 20px; border: 0; border-radius: 12px; background: #2a2f37; color: #fff; font-size: 18px; font-weight: 800; font-family: inherit; }
   .s-h { font-size: 26px; font-weight: 900; color: #e8eaed; }
   .s-s { font-size: 15px; color: #9aa3ad; margin-top: 3px; }
   .s-g { border-left: 8px solid #6b7280; padding: 4px 0 4px 14px; margin-top: 24px; }
@@ -373,7 +375,8 @@
     .pi-done { display: none; }
     .pi-btns button { height: 34px; min-width: 88px; font-size: 14px; margin: 2px 0; }
     #morning { padding: 6px; font-size: 15px; }
-    #resumen .s-box { margin: 8px auto; padding: 14px 16px; }
+    #resumen .s-box { margin: 2px auto 8px; padding: 14px 16px; }
+    .s-bar { padding: 6px 0 4px; } #s-back { height: 36px; font-size: 15px; padding: 0 14px; }
     .s-h { font-size: 20px; } .s-it { font-size: 15px; } .s-g { margin-top: 12px; } .s-proj { font-size: 18px; }
     .s-btns { margin-top: 14px; } .s-btns button { height: 44px; font-size: 16px; }
   }
@@ -440,6 +443,7 @@
   </div>
 </div>
 <div id="resumen">
+  <div class="s-bar"><button type="button" id="s-back">← Volver</button></div>
   <div class="s-box">
     <div id="s-body"></div>
     <div class="s-btns">
@@ -1568,6 +1572,7 @@
 
   $('morning').addEventListener('click', openSummary, false);
   $('s-ok').addEventListener('click', closeSummary, false);
+  $('s-back').addEventListener('click', closeSummary, false);
   $('s-pend').addEventListener('click', function () { closeSummary(); setTab('pend'); }, false);
 
   // ------------------------------------------------------------ botón LISTO
