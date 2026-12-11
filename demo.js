@@ -44,7 +44,7 @@ const demo = [
 
 (async () => {
   if (process.argv[2] === 'limpiar') {
-    for (const d of demo) await send({ session_id: d.session_id, hook_event_name: 'SessionEnd' });
+    for (const d of demo) await send({ session_id: d.session_id, hook_event_name: 'SessionEnd', reason: 'clear' }); // cierre de verdad: se borra aunque te esté esperando
     console.log('Demo borrada.');
     return;
   }
