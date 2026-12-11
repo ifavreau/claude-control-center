@@ -15,7 +15,7 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body {
-    height: 100%; overflow: hidden; background: #0b0d10; color: #e8eaed;
+    height: 100%; overflow: hidden; overscroll-behavior: none; background: #0b0d10; color: #e8eaed;
     font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
     -webkit-user-select: none; user-select: none; -webkit-text-size-adjust: 100%;
   }
@@ -1256,6 +1256,41 @@
   }
   board.addEventListener('touchend', endTouch, false);
   board.addEventListener('touchcancel', endTouch, false);
+
+  // ------------------------------------------------------------ la pantalla entera no se mueve
+  // El Safari del iPad arrastra toda la página (con rebote) si el dedo no cae justo en algo
+  // que se desliza. Aquí solo se deja moverse a lo que debe: la fila de tarjetas, recientes y
+  // la barra de secciones hacia los lados; pendientes, el resumen, el PIN y la guía hacia
+  // arriba y abajo. El texto de cada tarjeta ya lo maneja la fila (más arriba).
+  function slidesSideways(el) { return el.id === 'board' || el.id === 'recent' || /\bp-chips\b/.test(el.className); }
+  function slidesUpDown(el) { return el.id === 'pend' || el.id === 'resumen' || el.id === 'pin' || el.id === 'guide'; }
+
+  var pageTouch = null;
+  document.addEventListener('touchstart', function (e) {
+    var p = e.touches[0];
+    pageTouch = { x: p.clientX, y: p.clientY, lastY: p.clientY, dir: null };
+  }, { passive: true });
+
+  document.addEventListener('touchmove', function (e) {
+    if (!pageTouch || e.touches.length !== 1 || e.defaultPrevented) return;
+    var p = e.touches[0], dx = p.clientX - pageTouch.x, dy = p.clientY - pageTouch.y;
+    var stepY = p.clientY - pageTouch.lastY;
+    pageTouch.lastY = p.clientY;
+    if (!pageTouch.dir) {
+      if (!dx && !dy) return;
+      pageTouch.dir = Math.abs(dy) > Math.abs(dx) ? 'v' : 'h';
+    }
+    for (var el = e.target; el && el.nodeType === 1 && el !== document.body; el = el.parentNode) {
+      if (pageTouch.dir === 'h' && slidesSideways(el) && el.scrollWidth > el.clientWidth + 1) return;
+      if (pageTouch.dir === 'v' && slidesUpDown(el) && el.scrollHeight > el.clientHeight + 1) {
+        // En el borde de arriba (o de abajo), seguir jalando movería la página: se frena.
+        var atTop = el.scrollTop <= 0, atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
+        if ((stepY > 0 && atTop) || (stepY < 0 && atBottom)) break;
+        return;
+      }
+    }
+    e.preventDefault();
+  }, { passive: false });
 
   // Rueda del mouse o trackpad (para usarlo también desde la computadora).
   board.addEventListener('wheel', function (e) {
