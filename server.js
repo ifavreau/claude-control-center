@@ -369,6 +369,37 @@ function firstUserPrompt(file) {
   return '';
 }
 
+// Lo último que le escribiste a la sesión (para el modo carro). Se salta lo que no
+// escribiste tú: avisos de los hooks, notificaciones de tareas, resultados de herramientas.
+const askedCache = new Map(); // archivo → { size, mtime, text }
+
+// Mensajes que llegan como "del usuario" pero no los escribiste tú.
+const NOT_TYPED_RE = /^\s*(Caveat:|Stop hook feedback|\[Request interrupted|<task-notification>|<command-|<local-command|<scheduled-task|<artifact-content|This session is being continued|Something went wrong while you were working|Background \(from the session)/;
+
+function lastUserPrompt(file) {
+  if (!file) return '';
+  let st;
+  try { st = fs.statSync(file); } catch (e) { return ''; }
+  const c = askedCache.get(file);
+  if (c && c.size === st.size && c.mtime === st.mtimeMs) return c.text;
+  let text = '';
+  // Las conversaciones largas tienen mucho de herramientas al final: se mira 2 MB y, si no aparece, 12 MB.
+  for (const bytes of [2 * 1024 * 1024, 12 * 1024 * 1024]) {
+    const lines = parseLines(readChunk(file, true, bytes));
+    for (let i = lines.length - 1; i >= 0 && !text; i--) {
+      const e = lines[i];
+      if (e.type !== 'user' || e.isMeta || e.isCompactSummary || !e.message) continue;
+      const raw = contentText(e.message.content);
+      if (!raw || NOT_TYPED_RE.test(raw)) continue;
+      text = stripNoise(raw).trim();
+    }
+    if (text || st.size <= bytes) break;
+  }
+  askedCache.set(file, { size: st.size, mtime: st.mtimeMs, text: text });
+  if (askedCache.size > 200) askedCache.delete(askedCache.keys().next().value);
+  return text;
+}
+
 // ---------------------------------------------------------------- textos de la comanda
 
 function questionText(input) {
@@ -1103,6 +1134,7 @@ function snapshot() {
     } else if (!s.dismissed) {
       tickets.push(Object.assign(base, {
         ticket: s.ticket, kind: s.state, text: s.text || '', since: s.since, asks: !!s.asks,
+        asked: headOf(lastUserPrompt(s.transcript), 400), // lo que le pediste (modo carro)
         // Opciones que se pueden responder desde el iPad (solo mientras la sesión espera).
         choices: s.choices && isWaiting(s) ? publicChoices(s.choices) : null,
       }));

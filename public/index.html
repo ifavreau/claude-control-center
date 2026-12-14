@@ -180,6 +180,50 @@
   @media (max-width: 620px) { #toast { width: auto; left: 4%; right: 4%; margin-left: 0; } }
   #flash { position: fixed; left: 0; right: 0; top: 0; bottom: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 20; -webkit-transition: opacity .6s; transition: opacity .6s; }
 
+  /* ---------- modo carro: la sesión a pantalla completa ---------- */
+  #carbtn { border: 0; height: 40px; padding: 0 12px; margin-left: 8px; border-radius: 20px; background: #232831; color: #cbd5e1;
+    font-size: 17px; font-weight: 800; font-family: inherit; white-space: nowrap; }
+  #carbtn.on { background: #16a34a; color: #fff; }
+  #focus { display: none; position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 12; background: #0b0d10;
+    -webkit-flex-direction: column; flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .f-top { -webkit-flex: 0 0 auto; flex: 0 0 auto; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; padding: 8px 12px; }
+  #f-back { -webkit-flex: 0 0 auto; flex: 0 0 auto; height: 56px; padding: 0 20px; border: 0; border-radius: 12px; background: rgba(0,0,0,.35);
+    color: #fff; font-size: 20px; font-weight: 900; font-family: inherit; }
+  .f-name { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; padding: 0 14px; }
+  .f-proj { font-size: 22px; font-weight: 900; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .f-title { font-size: 18px; font-weight: 800; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .f-timer { -webkit-flex: 0 0 auto; flex: 0 0 auto; font-size: 30px; font-weight: 900; padding: 4px 12px; border-radius: 10px; background: rgba(0,0,0,.35); color: #fff; }
+  .f-timer.warn { background: #ca8a04; } .f-timer.late { background: #dc2626; }
+  .f-main { -webkit-flex: 1 1 auto; flex: 1 1 auto; display: -webkit-flex; display: flex; min-height: 0; }
+  .f-left, .f-right { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .f-left { -webkit-flex: 1 1 55%; flex: 1 1 55%; padding: 14px 20px 20px; }
+  .f-right { -webkit-flex: 1 1 45%; flex: 1 1 45%; padding: 14px 16px 20px; background: #ece4cf; color: #15130f; }
+  .f-kind { font-size: 17px; font-weight: 900; letter-spacing: .05em; margin-bottom: 10px; }
+  .f-kind.k-urgent { color: #f87171; } .f-kind.k-done { color: #fbbf24; }
+  .f-label { font-size: 13px; font-weight: 900; letter-spacing: .08em; color: #7c8794; margin-bottom: 4px; }
+  .f-asked { font-size: 18px; color: #aeb6c0; line-height: 1.35; margin-bottom: 16px; padding-left: 12px; border-left: 4px solid #2f3540; }
+  .f-text { font-size: 22px; color: #f1f3f5; line-height: 1.45; white-space: pre-wrap; word-wrap: break-word; }
+  #focus .t-choices { max-height: none; overflow: visible; border: 0; margin: 0; padding: 0; background: transparent; }
+  #focus .c-ask { font-size: 22px; margin: 0 2px 12px; }
+  #focus .c-q { font-size: 20px; color: #3a342a; margin: 14px 2px 8px; }
+  #focus .c-btn { font-size: 22px; padding: 18px 16px; margin-bottom: 10px; border-radius: 12px; }
+  #focus .c-btn.confirm small { font-size: 14px; }
+  #focus .c-hint { font-size: 15px; margin-top: 4px; }
+  .f-none { font-size: 19px; font-weight: 700; color: #5a5242; line-height: 1.4; margin-bottom: 14px; }
+  .f-acts { margin-top: 14px; }
+  .f-acts button { display: block; width: 100%; height: 54px; border: 0; border-radius: 12px; margin-bottom: 10px; background: #d9d1bd;
+    color: #2b2620; font-size: 19px; font-weight: 800; font-family: inherit; }
+  @media (max-height: 560px) {
+    #f-back { height: 46px; font-size: 17px; padding: 0 14px; }
+    .f-top { padding: 6px 10px; } .f-proj { font-size: 18px; } .f-title { font-size: 15px; } .f-timer { font-size: 24px; }
+    .f-left { padding: 10px 16px 14px; } .f-right { padding: 10px 12px 14px; }
+    .f-text { font-size: 19px; } .f-asked { font-size: 16px; margin-bottom: 10px; }
+    #focus .c-ask { font-size: 19px; } #focus .c-q { font-size: 17px; margin-top: 8px; }
+    #focus .c-btn { font-size: 19px; padding: 13px 14px; margin-bottom: 8px; }
+    .f-acts button { height: 46px; font-size: 16px; }
+  }
+
   /* ---------- PIN ---------- */
   #pin {
     display: none; position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 30; background: #0b0d10;
@@ -393,6 +437,7 @@
   <div id="bar">
     <div id="brand"><b>CONTROL CENTER</b> · CLAUDE</div>
     <div id="counts"></div>
+    <button id="carbtn" type="button">🚗</button>
     <button id="install" type="button">⤓ Instalar</button>
     <button id="sound" type="button">🔇</button>
     <span id="conn"></span>
@@ -440,6 +485,7 @@
     <div class="credit">© 2026 Ivan Favreau · BuroFavro</div>
   </div>
 </div>
+<div id="focus"></div>
 <div id="resumen">
   <div class="s-bar"><button type="button" id="s-back">← Volver</button></div>
   <div class="s-box">
@@ -802,6 +848,7 @@
     if (touching || momentum || scrollingNow()) { pendingRender = true; tick(); waitScrollEnd(); return; }
     signature = sig();
     render();
+    renderFocus(false);
     tick();
   }
 
@@ -884,7 +931,7 @@
       if (confirmPick !== id + '|' + key) {
         confirmPick = id + '|' + key;
         clearTimeout(pickTimer);
-        pickTimer = setTimeout(function () { confirmPick = null; rerender(); }, 6000);
+        pickTimer = setTimeout(function () { confirmPick = null; rerender(); }, carMode ? 10000 : 6000); // en el carro, más tiempo
         rerender();
         return;
       }
@@ -1263,7 +1310,7 @@
   // la barra de secciones hacia los lados; pendientes, el resumen, el PIN y la guía hacia
   // arriba y abajo. El texto de cada tarjeta ya lo maneja la fila (más arriba).
   function slidesSideways(el) { return el.id === 'board' || el.id === 'recent' || /\bp-chips\b/.test(el.className); }
-  function slidesUpDown(el) { return el.id === 'pend' || el.id === 'resumen' || el.id === 'pin' || el.id === 'guide'; }
+  function slidesUpDown(el) { return el.id === 'pend' || el.id === 'resumen' || el.id === 'pin' || el.id === 'guide' || /\bf-scroll\b/.test(el.className); }
 
   var pageTouch = null;
   document.addEventListener('touchstart', function (e) {
@@ -1321,6 +1368,14 @@
     var now = serverNow(), d = new Date();
     $('clock').innerHTML = pad(d.getHours()) + ':' + pad(d.getMinutes());
 
+    var ft = focusId && $('focus').querySelector('.f-timer');
+    if (ft) {
+      age = now - Number(ft.getAttribute('data-since'));
+      txt = fmt(age);
+      if (ft.innerHTML !== txt) ft.innerHTML = txt;
+      cls = 'f-timer' + (age >= LATE_MS ? ' late' : age >= WARN_MS ? ' warn' : '');
+      if (ft.className !== cls) ft.className = cls;
+    }
     var timers = board.querySelectorAll('.t-timer'), i, el, age, txt, cls;
     for (i = 0; i < timers.length; i++) {
       el = timers[i];
@@ -1649,7 +1704,106 @@
   }
 
   // Tocar la tarjeta (fuera de LISTO) abre esa sesión en la app de Claude del Mac.
-  function openTicket(card, id) { openSession(card, { id: id }); }
+  function openTicket(card, id) {
+    if (carMode) { openFocus(id); return; }
+    openSession(card, { id: id });
+  }
+
+  // ------------------------------------------------------------ modo carro
+  // Con el modo carro prendido, tocar una tarjeta la abre aquí a pantalla completa:
+  // lo que le pediste, lo que Claude contestó o pregunta, y los botones para responder.
+  // Cada aparato recuerda si lo tiene prendido; en la app de Android viene prendido.
+  var carMode = /ControlCenterApp/.test(window.navigator.userAgent);
+  try {
+    var cmSaved = window.localStorage.getItem('semaforo-carro');
+    if (cmSaved !== null) carMode = cmSaved === '1';
+  } catch (e) {}
+  var focusId = null, focusSig = '';
+
+  function paintCar() {
+    $('carbtn').className = carMode ? 'on' : '';
+    $('carbtn').innerHTML = carMode ? '🚗 Modo carro' : '🚗';
+  }
+  $('carbtn').addEventListener('click', function () {
+    carMode = !carMode;
+    try { window.localStorage.setItem('semaforo-carro', carMode ? '1' : '0'); } catch (e) {}
+    paintCar();
+    toast(carMode ? '🚗 Modo carro: al tocar una tarjeta se abre aquí en grande' : 'Modo carro apagado: las tarjetas se abren en el Mac');
+  }, false);
+  paintCar();
+
+  function openFocus(id) {
+    focusId = id;
+    focusSig = '';
+    $('focus').style.display = '-webkit-flex';
+    $('focus').style.display = 'flex';
+    renderFocus(true);
+  }
+  function closeFocus() {
+    focusId = null;
+    $('focus').style.display = 'none';
+  }
+
+  function renderFocus(reset) {
+    if (!focusId) return;
+    var t = findTicket(focusId);
+    if (!t) { closeFocus(); return; } // ya se respondió o se fue
+    var sigNow = JSON.stringify([t, picks[t.id] || null, confirmPick, !!sending[t.id]]);
+    if (sigNow === focusSig) return;
+    focusSig = sigNow;
+    var box = $('focus'), L = box.querySelector('.f-left'), R = box.querySelector('.f-right');
+    var keepL = L && !reset ? L.scrollTop : 0, keepR = R && !reset ? R.scrollTop : 0;
+    var color = t.color || '#6B7280', label = KIND[t.kind] || t.kind;
+    if (t.kind === 'done' && t.asks) label = '❓ TE PREGUNTA ALGO';
+    var ch = choicesHtml(t);
+    box.innerHTML =
+      '<div class="f-top" style="background:' + esc(color) + ';color:' + textOn(color) + '">' +
+        '<button type="button" id="f-back" data-fback="1">← Volver</button>' +
+        '<div class="f-name"><div class="f-proj">' + esc(t.project) + '</div>' +
+          (t.title ? '<div class="f-title">' + esc(t.title) + '</div>' : '') + '</div>' +
+        '<div class="f-timer" data-since="' + t.since + '">--:--</div>' +
+      '</div>' +
+      '<div class="f-main">' +
+        '<div class="f-left f-scroll">' +
+          '<div class="f-kind ' + (URGENT[t.kind] ? 'k-urgent' : 'k-done') + '">' + esc(label) + '</div>' +
+          (t.asked ? '<div class="f-label">LE PEDISTE</div><div class="f-asked">' + esc(t.asked) + '</div>' : '') +
+          '<div class="f-label">CLAUDE</div><div class="f-text">' + esc(t.text) + '</div>' +
+        '</div>' +
+        '<div class="f-right f-scroll">' +
+          (ch || '<div class="f-none">Aquí no hay botones para responder: ' +
+            (URGENT[t.kind] ? 'esto se aprueba en el Mac.' : 'la sesión ya no está esperando una respuesta desde aquí.') + '</div>') +
+          '<div class="f-acts">' +
+            '<button type="button" data-flater="1">📌 Para después</button>' +
+            (t.canOpen ? '<button type="button" data-fmac="1">↗ Abrir en el Mac</button>' : '') +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    L = box.querySelector('.f-left'); R = box.querySelector('.f-right');
+    L.scrollTop = keepL; R.scrollTop = keepR;
+    tick();
+  }
+
+  $('focus').addEventListener('click', function (e) {
+    var root = this;
+    function up(attr) {
+      var el = e.target;
+      while (el && el !== root && !(el.getAttribute && el.getAttribute(attr))) el = el.parentNode;
+      return el && el !== root ? el : null;
+    }
+    var p = up('data-pick');
+    if (p) {
+      var pk = p.getAttribute('data-pick'), bar = pk.lastIndexOf('|');
+      onPick(pk.slice(0, bar), pk.slice(bar + 1));
+      return;
+    }
+    var sd = up('data-send');
+    if (sd) { onSend(sd.getAttribute('data-send')); return; }
+    if (up('data-fback')) { closeFocus(); return; }
+    var id = focusId;
+    if (up('data-flater')) { closeFocus(); saveForLater(id); return; }
+    var mac = up('data-fmac');
+    if (mac) openSession(mac, { id: id });
+  }, false);
 
   function openSession(card, body) {
     card.className += ' pressed';
