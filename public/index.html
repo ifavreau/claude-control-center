@@ -692,22 +692,30 @@
 
   // Si iOS se niega a reproducir (recarga, otra app tomó el audio, mucho rato quieto…),
   // no fallar en silencio: volver a mostrar el aviso para reactivarlo con un toque.
-  // Y comprobar que de verdad sonó: a veces el aparato no da error pero tampoco suena
-  // (el sonido se descargó de la memoria, otra app tomó el audio…). Si un segundo después
-  // no avanzó, se avisa en pantalla en vez de seguir mostrando 🔔 sin sonar.
+  // Solo se da por apagado si el aparato se niega de verdad: play() falla, o no contesta
+  // en 5 segundos. Que tarde un poco en arrancar es normal y no cuenta.
   function safePlay(a) {
-    var p = null;
+    var done = false, p = null;
+    function ok() {
+      if (done) return;
+      done = true;
+      try { a.removeEventListener('playing', ok, false); } catch (e) {}
+    }
+    function bad() { if (!done) { ok(); soundLost(); } }
     try { a.muted = false; } catch (e) {}
     try { a.currentTime = 0; } catch (e) {}
-    try { p = a.play(); } catch (e) { soundLost(); return; }
-    if (p && p['catch']) p['catch'](function (err) {
-      if (!err || err.name !== 'AbortError') soundLost();
-    });
+    try { a.addEventListener('playing', ok, false); } catch (e) {}
+    try { p = a.play(); } catch (e) { bad(); return; }
+    if (p && p.then) {
+      p.then(ok, function (err) {
+        if (err && err.name === 'AbortError') ok(); // otro sonido lo interrumpió: no es falla
+        else bad();
+      });
+    }
     setTimeout(function () {
-      var moved = false;
-      try { moved = a.ended || a.currentTime > 0.05; } catch (e) {}
-      if (!moved) soundLost();
-    }, 1200);
+      if (document.hidden) ok(); // pantalla apagada o en segundo plano: no se puede saber
+      else bad();
+    }, 5000);
   }
 
   function soundLost() {
