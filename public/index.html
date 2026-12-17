@@ -692,15 +692,22 @@
 
   // Si iOS se niega a reproducir (recarga, otra app tomó el audio, mucho rato quieto…),
   // no fallar en silencio: volver a mostrar el aviso para reactivarlo con un toque.
+  // Y comprobar que de verdad sonó: a veces el aparato no da error pero tampoco suena
+  // (el sonido se descargó de la memoria, otra app tomó el audio…). Si un segundo después
+  // no avanzó, se avisa en pantalla en vez de seguir mostrando 🔔 sin sonar.
   function safePlay(a) {
-    try {
-      a.muted = false;
-      a.currentTime = 0;
-      var p = a.play();
-      if (p && p['catch']) p['catch'](function (err) {
-        if (err && err.name === 'NotAllowedError') soundLost();
-      });
-    } catch (e) {}
+    var p = null;
+    try { a.muted = false; } catch (e) {}
+    try { a.currentTime = 0; } catch (e) {}
+    try { p = a.play(); } catch (e) { soundLost(); return; }
+    if (p && p['catch']) p['catch'](function (err) {
+      if (!err || err.name !== 'AbortError') soundLost();
+    });
+    setTimeout(function () {
+      var moved = false;
+      try { moved = a.ended || a.currentTime > 0.05; } catch (e) {}
+      if (!moved) soundLost();
+    }, 1200);
   }
 
   function soundLost() {
@@ -721,7 +728,7 @@
   }
 
   function unlockSound() {
-    if (!sounds) sounds = buildSounds();
+    sounds = buildSounds(); // siempre nuevos: los viejos pudieron quedar inservibles
     // iOS solo deja reproducir después de un toque: armamos ambos sonidos y
     // el suave suena para confirmar que ya funciona.
     arm(sounds.urgent);
@@ -740,7 +747,7 @@
   function paintSound() {
     $('sound').innerHTML = unlocked && !muted ? '🔔' : '🔇';
     $('unlock').innerHTML = soundWasLost
-      ? '🔔 El iPad apagó el sonido · toca la pantalla para reactivarlo'
+      ? '🔔 Se apagó el sonido · toca la pantalla para reactivarlo'
       : '🔔 Toca aquí para activar el sonido';
     $('unlock').style.display = unlocked || muted ? 'none' : 'block';
   }
@@ -769,9 +776,10 @@
   }
   document.addEventListener('touchend', wakeSound, true);
   document.addEventListener('click', wakeSound, true);
+  // 🔔 → 🔇 silencia. 🔇 → 🔔 vuelve a armar el sonido con este toque y suena para confirmar.
   $('sound').addEventListener('click', function () {
-    if (!unlocked) { unlockSound(); return; }
-    muted = !muted;
+    if (!unlocked || muted) { unlockSound(); return; }
+    muted = true;
     saveMuted();
     paintSound();
   }, false);
